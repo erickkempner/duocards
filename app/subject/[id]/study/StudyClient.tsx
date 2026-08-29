@@ -157,7 +157,7 @@ export default function StudyClient({
               )}
               {currentCard.front_text && (
                 <h2 style={{ fontSize: 22, margin: 0, lineHeight: 1.4 }}>
-                  {currentCard.front_text.split(/(\[\.\.\.\])/g).map((part, i) =>
+                  {(currentCard.front_text || '').split(/(\[\.\.\.\])/g).map((part, i) =>
                     part === '[...]' ? <span key={i} style={{ color: '#1CB0F6', fontWeight: 900 }}>[...]</span> : part
                   )}
                 </h2>
@@ -170,7 +170,7 @@ export default function StudyClient({
               <p style={{ color: 'var(--color-primary)', fontSize: 13, fontWeight: 800, textTransform: 'uppercase', letterSpacing: 1 }}>Resposta</p>
               
               <h2 style={{ fontSize: 22, fontWeight: 800, lineHeight: 1.4, margin: 0 }}>
-                {currentCard.back_answer.split(/\[\[(.*?)\]\]/g).map((part, i) =>
+                {(currentCard.back_answer || '').split(/\[\[(.*?)\]\]/g).map((part, i) =>
                   i % 2 === 1 ? <span key={i} style={{ color: '#1CB0F6', borderBottom: '2px dashed #1CB0F6' }}>{part}</span> : part
                 )}
               </h2>
