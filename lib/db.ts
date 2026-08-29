@@ -27,6 +27,7 @@ export async function initDB() {
       ease_factor REAL DEFAULT 2.5,
       repetitions INTEGER DEFAULT 0,
       due_date DATE DEFAULT (DATE('now')),
+      card_type TEXT DEFAULT 'basic',
       FOREIGN KEY (subject_id) REFERENCES subjects (id) ON DELETE CASCADE
     );
 
@@ -53,9 +54,26 @@ export async function initDB() {
     `ALTER TABLE flashcards ADD COLUMN ease_factor REAL DEFAULT 2.5`,
     `ALTER TABLE flashcards ADD COLUMN repetitions INTEGER DEFAULT 0`,
     `ALTER TABLE flashcards ADD COLUMN due_date DATE DEFAULT (DATE('now'))`,
+    `ALTER TABLE flashcards ADD COLUMN card_type TEXT DEFAULT 'basic'`,
   ];
   for (const sql of migrations) {
     try { await client.execute(sql); } catch { /* column already exists, ignore */ }
+  }
+
+  // Force recreate study_queue to apply SM-2 schema (it's temporary data anyway)
+  try {
+    await client.execute(`DROP TABLE IF EXISTS study_queue`);
+    await client.execute(`
+      CREATE TABLE study_queue (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        flashcard_id INTEGER NOT NULL UNIQUE,
+        session_date DATE NOT NULL,
+        order_index INTEGER DEFAULT 0,
+        FOREIGN KEY (flashcard_id) REFERENCES flashcards (id) ON DELETE CASCADE
+      )
+    `);
+  } catch (err) {
+    console.error('Error recreating study_queue:', err);
   }
 }
 

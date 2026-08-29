@@ -51,3 +51,6 @@ next-env.d.ts
 
 # env local (não subir segredos)
 .env.local
+
+.vercel
+.env*

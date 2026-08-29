@@ -156,7 +156,11 @@ export default function StudyClient({
                 <img src={currentCard.front_image} className="image-preview" alt="Flashcard" style={{ maxHeight: 180 }} />
               )}
               {currentCard.front_text && (
-                <h2 style={{ fontSize: 22, margin: 0, lineHeight: 1.4 }}>{currentCard.front_text}</h2>
+                <h2 style={{ fontSize: 22, margin: 0, lineHeight: 1.4 }}>
+                  {currentCard.front_text.split(/(\[\.\.\.\])/g).map((part, i) =>
+                    part === '[...]' ? <span key={i} style={{ color: '#1CB0F6', fontWeight: 900 }}>[...]</span> : part
+                  )}
+                </h2>
               )}
               <p style={{ color: 'var(--color-text-light)', fontSize: 13, marginTop: 8 }}>Toque para ver a resposta</p>
             </div>
@@ -164,7 +168,13 @@ export default function StudyClient({
             {/* Back */}
             <div className="flip-card-back flex-col gap-3">
               <p style={{ color: 'var(--color-primary)', fontSize: 13, fontWeight: 800, textTransform: 'uppercase', letterSpacing: 1 }}>Resposta</p>
-              <p style={{ fontSize: 22, fontWeight: 800, lineHeight: 1.4 }}>{currentCard.back_answer}</p>
+              
+              <h2 style={{ fontSize: 22, fontWeight: 800, lineHeight: 1.4, margin: 0 }}>
+                {currentCard.back_answer.split(/\[\[(.*?)\]\]/g).map((part, i) =>
+                  i % 2 === 1 ? <span key={i} style={{ color: '#1CB0F6', borderBottom: '2px dashed #1CB0F6' }}>{part}</span> : part
+                )}
+              </h2>
+
               {currentCard.front_text && (
                 <p style={{ color: 'var(--color-text-light)', fontSize: 13 }}>
                   {currentCard.repetitions > 0 ? `Revisado ${currentCard.repetitions}x · Intervalo atual: ${currentCard.interval}d` : 'Card novo'}
@@ -175,6 +185,7 @@ export default function StudyClient({
           </div>
         </div>
       </div>
+
 
       {/* Controls */}
       <div style={{ paddingBottom: 16 }}>

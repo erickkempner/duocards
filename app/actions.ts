@@ -106,9 +106,43 @@ export async function createFlashcard(subjectId: number, frontText: string, fron
   await ensureDB();
   const today = new Date().toISOString().split('T')[0];
   await client.execute({
-    sql: 'INSERT INTO flashcards (subject_id, front_text, front_image, back_answer, due_date, interval, ease_factor, repetitions) VALUES (?, ?, ?, ?, ?, 0, 2.5, 0)',
-    args: [subjectId, frontText, frontImageBase64, backAnswer, today],
+    sql: 'INSERT INTO flashcards (subject_id, front_text, front_image, back_answer, due_date, interval, ease_factor, repetitions, card_type) VALUES (?, ?, ?, ?, ?, 0, 2.5, 0, ?)',
+    args: [subjectId, frontText, frontImageBase64, backAnswer, today, 'basic'],
   });
+  revalidatePath(`/subject/${subjectId}`);
+  revalidatePath('/');
+}
+
+export async function createClozeFlashcards(subjectId: number, text: string, imageBase64: string) {
+  await ensureDB();
+  const today = new Date().toISOString().split('T')[0];
+  
+  const regex = /\{\{(.*?)\}\}/g;
+  const matches = [...text.matchAll(regex)];
+  
+  if (matches.length === 0) {
+    throw new Error('Nenhuma lacuna encontrada. Use {{palavra}} para criar omissões.');
+  }
+
+  for (let i = 0; i < matches.length; i++) {
+    const targetMatch = matches[i];
+    
+    // Front: alvo vira [...], outras omissões são reveladas
+    let frontText = text;
+    frontText = frontText.substring(0, targetMatch.index) + '[...]' + frontText.substring(targetMatch.index! + targetMatch[0].length);
+    frontText = frontText.replace(/\{\{(.*?)\}\}/g, '$1');
+    
+    // Back: alvo vira [[palavra]] (para destacar), outras omissões são reveladas
+    let backAnswer = text;
+    backAnswer = backAnswer.substring(0, targetMatch.index) + `[[${targetMatch[1]}]]` + backAnswer.substring(targetMatch.index! + targetMatch[0].length);
+    backAnswer = backAnswer.replace(/\{\{(.*?)\}\}/g, '$1');
+
+    await client.execute({
+      sql: 'INSERT INTO flashcards (subject_id, front_text, front_image, back_answer, due_date, interval, ease_factor, repetitions, card_type) VALUES (?, ?, ?, ?, ?, 0, 2.5, 0, ?)',
+      args: [subjectId, frontText, imageBase64, backAnswer, today, 'cloze'],
+    });
+  }
+  
   revalidatePath(`/subject/${subjectId}`);
   revalidatePath('/');
 }
