@@ -3,8 +3,9 @@ import Link from 'next/link';
 import { ArrowLeft, Play, Plus, BookOpen, CalendarCheck, Sparkles } from 'lucide-react';
 import { redirect } from 'next/navigation';
 
-export default async function SubjectPage({ params }: { params: { id: string } }) {
-  const subjectId = parseInt(params.id);
+export default async function SubjectPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const subjectId = parseInt(id);
   const subject = await getSubject(subjectId);
 
   if (!subject) redirect('/');

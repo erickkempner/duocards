@@ -2,8 +2,9 @@ import { getSubject, getDailyQueue } from '@/app/actions';
 import { redirect } from 'next/navigation';
 import StudyClient from './StudyClient';
 
-export default async function StudyPage({ params }: { params: { id: string } }) {
-  const subjectId = parseInt(params.id);
+export default async function StudyPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const subjectId = parseInt(id);
   const subject = await getSubject(subjectId);
 
   if (!subject) redirect('/');
