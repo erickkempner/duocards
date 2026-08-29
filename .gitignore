@@ -39,3 +39,15 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# SQLite local (usar Turso em produção)
+*.db
+*.db-shm
+*.db-wal
+
+# PWA generated workbox files (se usar next-pwa no futuro)
+/public/workbox-*.js
+/public/workbox-*.js.map
+
+# env local (não subir segredos)
+.env.local

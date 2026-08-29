@@ -1,49 +1,230 @@
+@import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap');
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+  /* Duolingo color palette approximation */
+  --color-primary: #58CC02;
+  --color-primary-shadow: #58A700;
+  --color-primary-active: #46A302;
+  
+  --color-secondary: #1CB0F6;
+  --color-secondary-shadow: #1899D6;
+  
+  --color-danger: #FF4B4B;
+  --color-danger-shadow: #EA2B2B;
+  
+  --color-warning: #FFC800;
+  --color-warning-shadow: #D89E00;
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
-html {
-  height: 100%;
-}
-
-html,
-body {
-  max-width: 100vw;
-  overflow-x: hidden;
-}
-
-body {
-  min-height: 100%;
-  display: flex;
-  flex-direction: column;
-  color: var(--foreground);
-  background: var(--background);
-  font-family: Arial, Helvetica, sans-serif;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+  --color-bg: #FFFFFF;
+  --color-bg-dark: #131F24;
+  --color-surface: #FFFFFF;
+  
+  --color-text: #3C3C3C;
+  --color-text-light: #AFAFAF;
+  
+  --color-border: #E5E5E5;
+  --color-border-dark: #3A464D;
 }
 
 * {
   box-sizing: border-box;
-  padding: 0;
   margin: 0;
+  padding: 0;
 }
 
-a {
-  color: inherit;
+body {
+  font-family: 'Nunito', sans-serif;
+  background-color: var(--color-bg);
+  color: var(--color-text);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Base button styles to mimic 3D look */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px 24px;
+  border-radius: 16px;
+  font-family: 'Nunito', sans-serif;
+  font-weight: 800;
+  font-size: 16px;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  cursor: pointer;
+  border: none;
+  color: white;
+  transition: all 0.1s ease;
+  user-select: none;
   text-decoration: none;
 }
 
-@media (prefers-color-scheme: dark) {
-  html {
-    color-scheme: dark;
-  }
+.btn:active {
+  transform: translateY(4px);
+  /* The shadow height reduces by 4px so it looks pressed */
+}
+
+/* Primary Button (Green) */
+.btn-primary {
+  background-color: var(--color-primary);
+  box-shadow: 0 4px 0 var(--color-primary-shadow);
+}
+.btn-primary:active {
+  box-shadow: 0 0 0 var(--color-primary-shadow);
+}
+
+/* Secondary Button (Blue) */
+.btn-secondary {
+  background-color: var(--color-secondary);
+  box-shadow: 0 4px 0 var(--color-secondary-shadow);
+}
+.btn-secondary:active {
+  box-shadow: 0 0 0 var(--color-secondary-shadow);
+}
+
+/* Danger Button (Red) */
+.btn-danger {
+  background-color: var(--color-danger);
+  box-shadow: 0 4px 0 var(--color-danger-shadow);
+}
+.btn-danger:active {
+  box-shadow: 0 0 0 var(--color-danger-shadow);
+}
+
+/* Warning Button (Yellow) */
+.btn-warning {
+  background-color: var(--color-warning);
+  box-shadow: 0 4px 0 var(--color-warning-shadow);
+  color: #333;
+}
+.btn-warning:active {
+  box-shadow: 0 0 0 var(--color-warning-shadow);
+}
+
+/* Ghost Button (Outline) */
+.btn-outline {
+  background-color: transparent;
+  color: var(--color-text-light);
+  border: 2px solid var(--color-border);
+  box-shadow: 0 4px 0 var(--color-border);
+}
+.btn-outline:active {
+  transform: translateY(4px);
+  box-shadow: 0 0 0 var(--color-border);
+}
+
+/* Card */
+.card {
+  background: var(--color-surface);
+  border: 2px solid var(--color-border);
+  border-radius: 20px;
+  padding: 24px;
+}
+
+.card-interactive {
+  cursor: pointer;
+  box-shadow: 0 4px 0 var(--color-border);
+  transition: all 0.1s ease;
+}
+
+.card-interactive:active {
+  transform: translateY(4px);
+  box-shadow: 0 0 0 var(--color-border);
+}
+
+/* Utility */
+.container {
+  max-width: 600px;
+  margin: 0 auto;
+  padding: 24px;
+}
+
+.flex { display: flex; }
+.flex-col { flex-direction: column; }
+.items-center { align-items: center; }
+.justify-between { justify-content: space-between; }
+.justify-center { justify-content: center; }
+.gap-2 { gap: 8px; }
+.gap-4 { gap: 16px; }
+.gap-6 { gap: 24px; }
+.w-full { width: 100%; }
+.text-center { text-align: center; }
+.mt-4 { margin-top: 16px; }
+.mb-4 { margin-bottom: 16px; }
+.mb-8 { margin-bottom: 32px; }
+
+h1, h2, h3 {
+  font-weight: 800;
+  color: var(--color-text);
+}
+
+input, textarea, select {
+  width: 100%;
+  padding: 12px 16px;
+  border-radius: 16px;
+  border: 2px solid var(--color-border);
+  background-color: #F7F7F7;
+  font-family: 'Nunito', sans-serif;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--color-text);
+  outline: none;
+  transition: border-color 0.2s;
+}
+
+input:focus, textarea:focus, select:focus {
+  border-color: var(--color-secondary);
+  background-color: white;
+}
+
+/* Flip Card CSS */
+.flip-card {
+  background-color: transparent;
+  perspective: 1000px;
+  min-height: 300px;
+}
+
+.flip-card-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  text-align: center;
+  transition: transform 0.6s;
+  transform-style: preserve-3d;
+}
+
+.flip-card.flipped .flip-card-inner {
+  transform: rotateY(180deg);
+}
+
+.flip-card-front, .flip-card-back {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding: 24px;
+  border: 2px solid var(--color-border);
+  border-radius: 20px;
+  background-color: white;
+  box-shadow: 0 4px 0 var(--color-border);
+}
+
+.flip-card-back {
+  transform: rotateY(180deg);
+  border-color: var(--color-primary);
+  box-shadow: 0 4px 0 var(--color-primary-shadow);
+  background-color: #EBF8E1;
+}
+
+.image-preview {
+  max-height: 150px;
+  object-fit: contain;
+  margin-bottom: 16px;
+  border-radius: 12px;
 }
