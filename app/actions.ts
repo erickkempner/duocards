@@ -7,6 +7,66 @@ async function ensureDB() {
   await initDB();
 }
 
+// ─── SM-2 Algorithm ──────────────────────────────────────────────────────────
+// quality: 0=Again, 1=Hard, 2=Good, 3=Easy
+
+type SRSResult = {
+  interval: number;       // days until next review
+  easeFactor: number;
+  repetitions: number;
+  dueDate: string;        // YYYY-MM-DD
+  requeue: boolean;       // whether to put back in today's session
+};
+
+function sm2(
+  quality: 0 | 1 | 2 | 3,
+  prevInterval: number,
+  prevEaseFactor: number,
+  prevRepetitions: number,
+): SRSResult {
+  let interval = prevInterval;
+  let easeFactor = prevEaseFactor;
+  let repetitions = prevRepetitions;
+  let requeue = false;
+
+  if (quality === 0) {
+    // Again — reset progress, comes back in same session AND tomorrow
+    repetitions = 0;
+    interval = 1;
+    easeFactor = Math.max(1.3, easeFactor - 0.2);
+    requeue = true;
+
+  } else if (quality === 1) {
+    // Hard — slightly longer, ease decreases
+    if (interval === 0) interval = 1;
+    else interval = Math.max(1, Math.round(interval * 1.2));
+    easeFactor = Math.max(1.3, easeFactor - 0.15);
+    // repetitions stays same — don't advance streak
+
+  } else if (quality === 2) {
+    // Good — standard SM-2 progression
+    if (repetitions === 0) interval = 1;
+    else if (repetitions === 1) interval = 6;
+    else interval = Math.round(interval * easeFactor);
+    repetitions += 1;
+
+  } else if (quality === 3) {
+    // Easy — fast progression, ease increases
+    if (repetitions === 0) interval = 4;
+    else if (repetitions === 1) interval = 10;
+    else interval = Math.round(interval * easeFactor * 1.3);
+    easeFactor = Math.min(3.5, easeFactor + 0.15);
+    repetitions += 1;
+  }
+
+  const due = new Date();
+  due.setDate(due.getDate() + interval);
+  const dueDate = due.toISOString().split('T')[0];
+
+  return { interval, easeFactor, repetitions, dueDate, requeue };
+}
+// ─────────────────────────────────────────────────────────────────────────────
+
 export async function getUserStats(): Promise<number> {
   await ensureDB();
   const result = await client.execute('SELECT total_study_seconds FROM user_stats WHERE id = 1');
@@ -20,9 +80,8 @@ export async function getSubjects() {
   const result = await client.execute({
     sql: `
       SELECT s.*,
-        (SELECT COUNT(*) FROM study_queue sq
-         JOIN flashcards f ON f.id = sq.flashcard_id
-         WHERE f.subject_id = s.id AND sq.due_date = ? AND sq.status = 'pending') as pending_count,
+        (SELECT COUNT(*) FROM flashcards f
+         WHERE f.subject_id = s.id AND f.due_date <= ?) as due_count,
         (SELECT COUNT(*) FROM flashcards WHERE subject_id = s.id) as total_cards
       FROM subjects s
     `,
@@ -45,45 +104,84 @@ export async function getSubject(id: number) {
 
 export async function createFlashcard(subjectId: number, frontText: string, frontImageBase64: string, backAnswer: string) {
   await ensureDB();
-  const result = await client.execute({
-    sql: 'INSERT INTO flashcards (subject_id, front_text, front_image, back_answer) VALUES (?, ?, ?, ?)',
-    args: [subjectId, frontText, frontImageBase64, backAnswer],
-  });
-
   const today = new Date().toISOString().split('T')[0];
   await client.execute({
-    sql: 'INSERT INTO study_queue (flashcard_id, due_date, status, order_index) VALUES (?, ?, ?, ?)',
-    args: [result.lastInsertRowid!, today, 'pending', 0],
+    sql: 'INSERT INTO flashcards (subject_id, front_text, front_image, back_answer, due_date, interval, ease_factor, repetitions) VALUES (?, ?, ?, ?, ?, 0, 2.5, 0)',
+    args: [subjectId, frontText, frontImageBase64, backAnswer, today],
   });
-
   revalidatePath(`/subject/${subjectId}`);
   revalidatePath('/');
 }
 
+// Returns cards due today (from SM-2 schedule) + "Again" re-queue for this session
 export async function getDailyQueue(subjectId: number) {
   await ensureDB();
   const today = new Date().toISOString().split('T')[0];
-  const result = await client.execute({
+
+  // Cards due today from SM-2 schedule
+  const dueResult = await client.execute({
     sql: `
-      SELECT sq.id as queue_id, sq.order_index, f.*
-      FROM study_queue sq
-      JOIN flashcards f ON f.id = sq.flashcard_id
-      WHERE f.subject_id = ? AND sq.due_date = ? AND sq.status = 'pending'
-      ORDER BY sq.order_index ASC, sq.id ASC
+      SELECT f.*, 'due' as source
+      FROM flashcards f
+      WHERE f.subject_id = ? AND f.due_date <= ?
+      ORDER BY f.due_date ASC, f.id ASC
     `,
     args: [subjectId, today],
   });
-  return result.rows as any[];
+
+  // Cards in same-day re-queue (answered "Again" this session)
+  const requeueResult = await client.execute({
+    sql: `
+      SELECT f.*, 'requeue' as source, sq.order_index
+      FROM study_queue sq
+      JOIN flashcards f ON f.id = sq.flashcard_id
+      WHERE sq.session_date = ? AND f.subject_id = ?
+      ORDER BY sq.order_index ASC
+    `,
+    args: [today, subjectId],
+  });
+
+  // Merge: due cards first, then re-queued
+  const dueIds = new Set(dueResult.rows.map((r: any) => r.id));
+  const requeueRows = requeueResult.rows.filter((r: any) => !dueIds.has(r.id));
+
+  return [...dueResult.rows, ...requeueRows] as any[];
 }
 
-export async function answerCard(queueId: number, difficulty: 'easy' | 'medium' | 'hard', currentOrderIndex: number) {
+export async function answerCard(
+  cardId: number,
+  quality: 0 | 1 | 2 | 3,
+  prevInterval: number,
+  prevEaseFactor: number,
+  prevRepetitions: number,
+) {
   await ensureDB();
-  if (difficulty === 'easy') {
-    await client.execute({ sql: `UPDATE study_queue SET status = 'completed' WHERE id = ?`, args: [queueId] });
-  } else if (difficulty === 'medium') {
-    await client.execute({ sql: `UPDATE study_queue SET order_index = ? WHERE id = ?`, args: [currentOrderIndex + 3, queueId] });
-  } else if (difficulty === 'hard') {
-    await client.execute({ sql: `UPDATE study_queue SET order_index = ? WHERE id = ?`, args: [currentOrderIndex + 10, queueId] });
+  const today = new Date().toISOString().split('T')[0];
+  const { interval, easeFactor, repetitions, dueDate, requeue } = sm2(quality, prevInterval, prevEaseFactor, prevRepetitions);
+
+  // Update the card's SRS data
+  await client.execute({
+    sql: `UPDATE flashcards SET interval = ?, ease_factor = ?, repetitions = ?, due_date = ? WHERE id = ?`,
+    args: [interval, easeFactor, repetitions, dueDate, cardId],
+  });
+
+  if (requeue) {
+    // Put card back in today's session queue (INSERT OR REPLACE to handle duplicates)
+    const maxOrder = await client.execute({
+      sql: `SELECT COALESCE(MAX(order_index), 0) as m FROM study_queue WHERE session_date = ?`,
+      args: [today],
+    });
+    const nextOrder = Number((maxOrder.rows[0] as any).m) + 1;
+    await client.execute({
+      sql: `INSERT OR REPLACE INTO study_queue (flashcard_id, session_date, order_index) VALUES (?, ?, ?)`,
+      args: [cardId, today, nextOrder],
+    });
+  } else {
+    // Remove from re-queue if it was there
+    await client.execute({
+      sql: `DELETE FROM study_queue WHERE flashcard_id = ? AND session_date = ?`,
+      args: [cardId, today],
+    });
   }
 }
 
@@ -97,39 +195,21 @@ export async function finishSession(subjectId: number, secondsSpent: number) {
   revalidatePath(`/subject/${subjectId}`);
 }
 
-export async function prepareDailyQueue(subjectId: number) {
+export async function getSubjectStats(subjectId: number) {
   await ensureDB();
   const today = new Date().toISOString().split('T')[0];
 
-  const pendingResult = await client.execute({
-    sql: `SELECT COUNT(*) as c FROM study_queue sq
-          JOIN flashcards f ON f.id = sq.flashcard_id
-          WHERE f.subject_id = ? AND sq.due_date = ? AND sq.status = 'pending'`,
-    args: [subjectId, today],
+  const result = await client.execute({
+    sql: `
+      SELECT
+        COUNT(*) as total,
+        SUM(CASE WHEN due_date <= ? THEN 1 ELSE 0 END) as due_today,
+        SUM(CASE WHEN due_date > ? THEN 1 ELSE 0 END) as scheduled,
+        SUM(CASE WHEN repetitions = 0 THEN 1 ELSE 0 END) as new_cards,
+        ROUND(AVG(ease_factor), 2) as avg_ease
+      FROM flashcards WHERE subject_id = ?
+    `,
+    args: [today, today, subjectId],
   });
-  const pendingCount = Number((pendingResult.rows[0] as any).c);
-
-  if (pendingCount === 0) {
-    const completedResult = await client.execute({
-      sql: `SELECT COUNT(*) as c FROM study_queue sq
-            JOIN flashcards f ON f.id = sq.flashcard_id
-            WHERE f.subject_id = ? AND sq.due_date = ? AND sq.status = 'completed'`,
-      args: [subjectId, today],
-    });
-    const completedCount = Number((completedResult.rows[0] as any).c);
-
-    if (completedCount === 0) {
-      const cards = await client.execute({
-        sql: 'SELECT id FROM flashcards WHERE subject_id = ?',
-        args: [subjectId],
-      });
-
-      for (let i = 0; i < cards.rows.length; i++) {
-        await client.execute({
-          sql: 'INSERT INTO study_queue (flashcard_id, due_date, status, order_index) VALUES (?, ?, ?, ?)',
-          args: [(cards.rows[i] as any).id, today, 'pending', i],
-        });
-      }
-    }
-  }
+  return result.rows[0] as any;
 }

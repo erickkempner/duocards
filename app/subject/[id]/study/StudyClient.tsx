@@ -1,28 +1,52 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { answerCard, finishSession } from '@/app/actions';
-import { X } from 'lucide-react';
+import { X, RotateCcw } from 'lucide-react';
 
 type Card = {
-  queue_id: number;
-  order_index: number;
   id: number;
   subject_id: number;
   front_text: string;
   front_image: string | null;
   back_answer: string;
+  interval: number;
+  ease_factor: number;
+  repetitions: number;
 };
 
-export default function StudyClient({ 
-  initialQueue, 
+// Preview of next interval for each button
+function getNextIntervalLabel(quality: 0 | 1 | 2 | 3, interval: number, easeFactor: number, repetitions: number): string {
+  if (quality === 0) return 'hoje';
+  if (quality === 1) {
+    const next = interval === 0 ? 1 : Math.max(1, Math.round(interval * 1.2));
+    return next === 1 ? 'amanhã' : `${next}d`;
+  }
+  if (quality === 2) {
+    let next: number;
+    if (repetitions === 0) next = 1;
+    else if (repetitions === 1) next = 6;
+    else next = Math.round(interval * easeFactor);
+    return next === 1 ? 'amanhã' : `${next}d`;
+  }
+  // Easy
+  let next: number;
+  if (repetitions === 0) next = 4;
+  else if (repetitions === 1) next = 10;
+  else next = Math.round(interval * easeFactor * 1.3);
+  if (next >= 30) return `${Math.round(next / 30)}m`;
+  return `${next}d`;
+}
+
+export default function StudyClient({
+  initialQueue,
   subjectId,
-  subjectColor 
-}: { 
-  initialQueue: Card[], 
-  subjectId: number,
-  subjectColor: string
+  subjectColor,
+}: {
+  initialQueue: Card[];
+  subjectId: number;
+  subjectColor: string;
 }) {
   const router = useRouter();
   const [queue, setQueue] = useState<Card[]>(initialQueue);
@@ -30,8 +54,9 @@ export default function StudyClient({
   const [isFlipped, setIsFlipped] = useState(false);
   const [startTime] = useState(Date.now());
   const [saving, setSaving] = useState(false);
+  const [totalReviewed, setTotalReviewed] = useState(0);
 
-  // If no cards left to study
+  // All done
   if (queue.length === 0) {
     if (!saving) {
       setSaving(true);
@@ -41,129 +66,207 @@ export default function StudyClient({
       });
     }
     return (
-      <div className="container text-center flex flex-col justify-center items-center" style={{ minHeight: '80vh' }}>
+      <div className="container text-center flex flex-col justify-center items-center" style={{ minHeight: '80vh', gap: 24 }}>
+        <div style={{ fontSize: 64 }}>🎉</div>
         <h2 style={{ color: 'var(--color-primary)' }}>Sessão Concluída!</h2>
-        <p>Salvando o seu tempo de treino...</p>
+        <p style={{ color: 'var(--color-text-light)' }}>{totalReviewed} cards revisados</p>
+        <p>Salvando o seu progresso...</p>
       </div>
     );
   }
 
   const currentCard = queue[currentIndex];
-  
-  // Progress bar logic
-  const progressPercentage = Math.min(100, Math.max(5, ((initialQueue.length - queue.length) / initialQueue.length) * 100));
+  // Count of unique "again" cards still in queue vs total remaining
+  const remaining = queue.length;
+  const progressPercentage = Math.min(100, Math.max(5,
+    (totalReviewed / (totalReviewed + remaining)) * 100
+  ));
 
-  const handleAnswer = async (difficulty: 'easy' | 'medium' | 'hard') => {
-    // 1. Send to server (we do not await here to make UI instant)
-    answerCard(currentCard.queue_id, difficulty, currentCard.order_index);
-    
-    // 2. Update local queue instantly
+  const handleAnswer = async (quality: 0 | 1 | 2 | 3) => {
+    // Fire-and-forget server update
+    answerCard(
+      currentCard.id,
+      quality,
+      currentCard.interval,
+      currentCard.ease_factor,
+      currentCard.repetitions,
+    );
+
     const newQueue = [...queue];
-    const removedCard = newQueue.splice(currentIndex, 1)[0];
-    
-    if (difficulty === 'easy') {
-      // It's gone from today's queue
-    } else if (difficulty === 'medium') {
-      // Reinsert slightly further (e.g. 3 positions)
-      const newIndex = Math.min(currentIndex + 3, newQueue.length);
-      newQueue.splice(newIndex, 0, removedCard);
-    } else if (difficulty === 'hard') {
-      // Reinsert much further or at the end
-      newQueue.push(removedCard);
+    newQueue.splice(currentIndex, 1);
+
+    if (quality === 0) {
+      // "Again" — reinsert at end of current queue with updated ease/repetitions
+      const updatedCard: Card = {
+        ...currentCard,
+        ease_factor: Math.max(1.3, currentCard.ease_factor - 0.2),
+        repetitions: 0,
+        interval: 1,
+      };
+      newQueue.push(updatedCard);
+    } else {
+      setTotalReviewed(t => t + 1);
     }
-    
+
     setIsFlipped(false);
-    
-    // Allow animation to reset
-    setTimeout(() => {
-      setQueue(newQueue);
-    }, 150);
+    setTimeout(() => setQueue(newQueue), 150);
   };
 
   const handleQuit = async () => {
-    // Save time spent so far
     const secondsSpent = Math.floor((Date.now() - startTime) / 1000);
     await finishSession(subjectId, secondsSpent);
     router.push(`/subject/${subjectId}`);
   };
 
+  const againLabel = getNextIntervalLabel(0, currentCard.interval, currentCard.ease_factor, currentCard.repetitions);
+  const hardLabel  = getNextIntervalLabel(1, currentCard.interval, currentCard.ease_factor, currentCard.repetitions);
+  const goodLabel  = getNextIntervalLabel(2, currentCard.interval, currentCard.ease_factor, currentCard.repetitions);
+  const easyLabel  = getNextIntervalLabel(3, currentCard.interval, currentCard.ease_factor, currentCard.repetitions);
+
   return (
-    <div className="container" style={{ display: 'flex', flexDirection: 'column', height: '100vh', padding: '16px 24px' }}>
-      
-      {/* Top Bar with Progress */}
-      <div className="flex items-center gap-4 mb-8">
-        <button onClick={handleQuit} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--color-text-light)' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100dvh', padding: '16px 24px', maxWidth: 600, margin: '0 auto' }}>
+
+      {/* Top Bar */}
+      <div className="flex items-center gap-4 mb-6">
+        <button onClick={handleQuit} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--color-text-light)', padding: 4 }}>
           <X size={28} />
         </button>
         <div style={{ flex: 1, height: 16, backgroundColor: 'var(--color-border)', borderRadius: 8, overflow: 'hidden' }}>
-          <div style={{ 
-            width: `${progressPercentage}%`, 
-            height: '100%', 
-            backgroundColor: subjectColor, 
-            transition: 'width 0.3s ease',
-            borderRadius: 8
+          <div style={{
+            width: `${progressPercentage}%`,
+            height: '100%',
+            backgroundColor: subjectColor,
+            transition: 'width 0.4s ease',
+            borderRadius: 8,
           }} />
         </div>
+        <span style={{ fontWeight: 800, color: 'var(--color-text-light)', fontSize: 14, minWidth: 32, textAlign: 'right' }}>
+          {remaining}
+        </span>
       </div>
 
       {/* Card Area */}
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
-        <div className={`flip-card ${isFlipped ? 'flipped' : ''}`}>
-          <div className="flip-card-inner">
-            
+        <div className={`flip-card ${isFlipped ? 'flipped' : ''}`} style={{ minHeight: 280 }}>
+          <div className="flip-card-inner" style={{ minHeight: 280 }}>
+
             {/* Front */}
             <div className="flip-card-front flex-col gap-4">
               {currentCard.front_image && (
-                <img src={currentCard.front_image} className="image-preview" alt="Flashcard visual" style={{ maxHeight: 200 }} />
+                <img src={currentCard.front_image} className="image-preview" alt="Flashcard" style={{ maxHeight: 180 }} />
               )}
               {currentCard.front_text && (
-                <h2 style={{ fontSize: 24, margin: 0 }}>{currentCard.front_text}</h2>
+                <h2 style={{ fontSize: 22, margin: 0, lineHeight: 1.4 }}>{currentCard.front_text}</h2>
               )}
+              <p style={{ color: 'var(--color-text-light)', fontSize: 13, marginTop: 8 }}>Toque para ver a resposta</p>
             </div>
 
             {/* Back */}
-            <div className="flip-card-back flex-col gap-4">
-              <h3 style={{ color: 'var(--color-primary)', fontSize: 16, textTransform: 'uppercase', letterSpacing: 1 }}>Resposta</h3>
-              <p style={{ fontSize: 24, fontWeight: 800 }}>{currentCard.back_answer}</p>
+            <div className="flip-card-back flex-col gap-3">
+              <p style={{ color: 'var(--color-primary)', fontSize: 13, fontWeight: 800, textTransform: 'uppercase', letterSpacing: 1 }}>Resposta</p>
+              <p style={{ fontSize: 22, fontWeight: 800, lineHeight: 1.4 }}>{currentCard.back_answer}</p>
+              {currentCard.front_text && (
+                <p style={{ color: 'var(--color-text-light)', fontSize: 13 }}>
+                  {currentCard.repetitions > 0 ? `Revisado ${currentCard.repetitions}x · Intervalo atual: ${currentCard.interval}d` : 'Card novo'}
+                </p>
+              )}
             </div>
-            
+
           </div>
         </div>
       </div>
 
       {/* Controls */}
-      <div className="mt-8 mb-4">
+      <div style={{ paddingBottom: 16 }}>
         {!isFlipped ? (
-          <button 
-            className="btn btn-primary w-full" 
+          <button
+            className="btn btn-primary w-full"
             style={{ padding: '16px', fontSize: 18, backgroundColor: subjectColor, boxShadow: `0 4px 0 ${subjectColor}99` }}
             onClick={() => setIsFlipped(true)}
           >
             VER RESPOSTA
           </button>
         ) : (
-          <div className="flex gap-2">
-            <button 
-              className="btn btn-danger" 
-              style={{ flex: 1, padding: '16px 0', fontSize: 14 }}
-              onClick={() => handleAnswer('hard')}
-            >
-              DIFÍCIL
-            </button>
-            <button 
-              className="btn btn-warning" 
-              style={{ flex: 1, padding: '16px 0', fontSize: 14 }}
-              onClick={() => handleAnswer('medium')}
-            >
-              MÉDIO
-            </button>
-            <button 
-              className="btn btn-primary" 
-              style={{ flex: 1, padding: '16px 0', fontSize: 14 }}
-              onClick={() => handleAnswer('easy')}
-            >
-              FÁCIL
-            </button>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <p style={{ textAlign: 'center', color: 'var(--color-text-light)', fontSize: 13, fontWeight: 700 }}>
+              Como você se saiu?
+            </p>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: 8 }}>
+
+              {/* Again */}
+              <button
+                onClick={() => handleAnswer(0)}
+                style={{
+                  display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4,
+                  padding: '12px 4px', borderRadius: 16,
+                  background: '#FF4B4B', border: 'none',
+                  boxShadow: '0 4px 0 #EA2B2B', cursor: 'pointer',
+                  color: 'white', fontFamily: 'Nunito, sans-serif',
+                  transition: 'all 0.1s',
+                }}
+                onMouseDown={e => { (e.currentTarget as HTMLElement).style.transform = 'translateY(4px)'; (e.currentTarget as HTMLElement).style.boxShadow = '0 0 0 #EA2B2B'; }}
+                onMouseUp={e => { (e.currentTarget as HTMLElement).style.transform = ''; (e.currentTarget as HTMLElement).style.boxShadow = '0 4px 0 #EA2B2B'; }}
+              >
+                <RotateCcw size={18} />
+                <span style={{ fontWeight: 800, fontSize: 13 }}>ERREI</span>
+                <span style={{ fontSize: 11, opacity: 0.85 }}>{againLabel}</span>
+              </button>
+
+              {/* Hard */}
+              <button
+                onClick={() => handleAnswer(1)}
+                style={{
+                  display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4,
+                  padding: '12px 4px', borderRadius: 16,
+                  background: '#FF9600', border: 'none',
+                  boxShadow: '0 4px 0 #CC7800', cursor: 'pointer',
+                  color: 'white', fontFamily: 'Nunito, sans-serif',
+                  transition: 'all 0.1s',
+                }}
+                onMouseDown={e => { (e.currentTarget as HTMLElement).style.transform = 'translateY(4px)'; (e.currentTarget as HTMLElement).style.boxShadow = '0 0 0 #CC7800'; }}
+                onMouseUp={e => { (e.currentTarget as HTMLElement).style.transform = ''; (e.currentTarget as HTMLElement).style.boxShadow = '0 4px 0 #CC7800'; }}
+              >
+                <span style={{ fontWeight: 800, fontSize: 13 }}>DIFÍCIL</span>
+                <span style={{ fontSize: 11, opacity: 0.85 }}>{hardLabel}</span>
+              </button>
+
+              {/* Good */}
+              <button
+                onClick={() => handleAnswer(2)}
+                style={{
+                  display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4,
+                  padding: '12px 4px', borderRadius: 16,
+                  background: '#1CB0F6', border: 'none',
+                  boxShadow: '0 4px 0 #1899D6', cursor: 'pointer',
+                  color: 'white', fontFamily: 'Nunito, sans-serif',
+                  transition: 'all 0.1s',
+                }}
+                onMouseDown={e => { (e.currentTarget as HTMLElement).style.transform = 'translateY(4px)'; (e.currentTarget as HTMLElement).style.boxShadow = '0 0 0 #1899D6'; }}
+                onMouseUp={e => { (e.currentTarget as HTMLElement).style.transform = ''; (e.currentTarget as HTMLElement).style.boxShadow = '0 4px 0 #1899D6'; }}
+              >
+                <span style={{ fontWeight: 800, fontSize: 13 }}>BOM</span>
+                <span style={{ fontSize: 11, opacity: 0.85 }}>{goodLabel}</span>
+              </button>
+
+              {/* Easy */}
+              <button
+                onClick={() => handleAnswer(3)}
+                style={{
+                  display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4,
+                  padding: '12px 4px', borderRadius: 16,
+                  background: '#58CC02', border: 'none',
+                  boxShadow: '0 4px 0 #58A700', cursor: 'pointer',
+                  color: 'white', fontFamily: 'Nunito, sans-serif',
+                  transition: 'all 0.1s',
+                }}
+                onMouseDown={e => { (e.currentTarget as HTMLElement).style.transform = 'translateY(4px)'; (e.currentTarget as HTMLElement).style.boxShadow = '0 0 0 #58A700'; }}
+                onMouseUp={e => { (e.currentTarget as HTMLElement).style.transform = ''; (e.currentTarget as HTMLElement).style.boxShadow = '0 4px 0 #58A700'; }}
+              >
+                <span style={{ fontWeight: 800, fontSize: 13 }}>FÁCIL</span>
+                <span style={{ fontSize: 11, opacity: 0.85 }}>{easyLabel}</span>
+              </button>
+
+            </div>
           </div>
         )}
       </div>
