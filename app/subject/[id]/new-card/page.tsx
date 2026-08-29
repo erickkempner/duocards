@@ -1,14 +1,14 @@
 'use client';
 
-import { use, useState } from 'react';
+import { useState } from 'react';
 import { createFlashcard, createClozeFlashcards } from '@/app/actions';
-import { useRouter } from 'next/navigation';
+import { useRouter, useParams } from 'next/navigation';
 import Link from 'next/link';
 import { ArrowLeft, Image as ImageIcon } from 'lucide-react';
 
-export default function NewCard({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = use(params);
-  const subjectId = parseInt(id);
+export default function NewCard() {
+  const params = useParams();
+  const subjectId = parseInt(params.id as string);
   const router = useRouter();
 
   const [mode, setMode] = useState<'basic' | 'cloze'>('basic');
