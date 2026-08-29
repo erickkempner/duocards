@@ -83,6 +83,7 @@ export default function NewCard() {
       {/* Mode Tabs */}
       <div style={{ display: 'flex', gap: 8, marginBottom: 24 }}>
         <button 
+          type="button"
           onClick={() => { setMode('basic'); setError(''); }}
           className={`btn ${mode === 'basic' ? 'btn-primary' : 'btn-outline'}`}
           style={{ flex: 1, padding: 12, fontSize: 14 }}
@@ -90,6 +91,7 @@ export default function NewCard() {
           BÁSICO
         </button>
         <button 
+          type="button"
           onClick={() => { setMode('cloze'); setError(''); }}
           className={`btn ${mode === 'cloze' ? 'btn-primary' : 'btn-outline'}`}
           style={{ flex: 1, padding: 12, fontSize: 14 }}
