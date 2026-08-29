@@ -55,6 +55,7 @@ export default function StudyClient({
   const [startTime] = useState(Date.now());
   const [saving, setSaving] = useState(false);
   const [totalReviewed, setTotalReviewed] = useState(0);
+  const [clozeInput, setClozeInput] = useState('');
 
   // All done
   if (queue.length === 0) {
@@ -109,7 +110,10 @@ export default function StudyClient({
     }
 
     setIsFlipped(false);
-    setTimeout(() => setQueue(newQueue), 150);
+    setTimeout(() => {
+      setQueue(newQueue);
+      setClozeInput('');
+    }, 150);
   };
 
   const handleQuit = async () => {
@@ -122,6 +126,13 @@ export default function StudyClient({
   const hardLabel  = getNextIntervalLabel(1, currentCard.interval, currentCard.ease_factor, currentCard.repetitions);
   const goodLabel  = getNextIntervalLabel(2, currentCard.interval, currentCard.ease_factor, currentCard.repetitions);
   const easyLabel  = getNextIntervalLabel(3, currentCard.interval, currentCard.ease_factor, currentCard.repetitions);
+
+  let clozeCorrectAnswer = '';
+  const match = (currentCard.back_answer || '').match(/\[\[(.*?)\]\]/);
+  if (match) clozeCorrectAnswer = match[1];
+
+  const isCloze = !!match; // if it has a cloze gap
+  const isClozeCorrect = isCloze && clozeInput.trim().toLowerCase() === clozeCorrectAnswer.trim().toLowerCase();
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100dvh', padding: '16px 24px', maxWidth: 600, margin: '0 auto' }}>
@@ -158,7 +169,35 @@ export default function StudyClient({
               {currentCard.front_text && (
                 <h2 style={{ fontSize: 22, margin: 0, lineHeight: 1.4 }}>
                   {(currentCard.front_text || '').split(/(\[\.\.\.\])/g).map((part, i) =>
-                    part === '[...]' ? <span key={i} style={{ color: '#1CB0F6', fontWeight: 900 }}>[...]</span> : part
+                    part === '[...]' ? (
+                      <input
+                        key={i}
+                        type="text"
+                        value={clozeInput}
+                        onChange={(e) => setClozeInput(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            setIsFlipped(true);
+                          }
+                        }}
+                        placeholder="..."
+                        onClick={(e) => e.stopPropagation()}
+                        style={{
+                          width: '140px',
+                          border: 'none',
+                          borderBottom: '4px solid #1CB0F6',
+                          background: 'transparent',
+                          color: '#1CB0F6',
+                          fontWeight: 900,
+                          textAlign: 'center',
+                          outline: 'none',
+                          fontSize: 'inherit',
+                          fontFamily: 'inherit',
+                          padding: '0 8px'
+                        }}
+                      />
+                    ) : part
                   )}
                 </h2>
               )}
@@ -175,7 +214,18 @@ export default function StudyClient({
                 )}
               </h2>
 
-              {currentCard.front_text && (
+              {isCloze && (
+                <div style={{ marginTop: 16, padding: '12px', borderRadius: '12px', background: isClozeCorrect ? '#EBF8E1' : '#FFEEEE', border: `2px solid ${isClozeCorrect ? '#58CC02' : '#FF4B4B'}`, width: '100%' }}>
+                  <p style={{ margin: 0, fontWeight: 800, color: isClozeCorrect ? '#58A700' : '#EA2B2B', fontSize: 14 }}>
+                    {isClozeCorrect ? '🎉 VOCÊ ACERTOU!' : '❌ VOCÊ ERROU'}
+                  </p>
+                  <p style={{ margin: 0, fontSize: 14, color: isClozeCorrect ? '#58A700' : '#EA2B2B', opacity: 0.8 }}>
+                    Você digitou: {clozeInput.trim() || '(em branco)'}
+                  </p>
+                </div>
+              )}
+
+              {currentCard.front_text && !isCloze && (
                 <p style={{ color: 'var(--color-text-light)', fontSize: 13 }}>
                   {currentCard.repetitions > 0 ? `Revisado ${currentCard.repetitions}x · Intervalo atual: ${currentCard.interval}d` : 'Card novo'}
                 </p>
