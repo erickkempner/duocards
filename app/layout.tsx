@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import BottomNav from "./components/BottomNav";
 
 export const metadata: Metadata = {
   title: "Duocards - Estudo Diário",
@@ -40,6 +41,7 @@ export default function RootLayout({
       </head>
       <body suppressHydrationWarning>
         {children}
+        <BottomNav />
         <script
           dangerouslySetInnerHTML={{
             __html: `

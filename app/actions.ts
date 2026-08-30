@@ -247,3 +247,67 @@ export async function getSubjectStats(subjectId: number) {
   });
   return result.rows[0] as any;
 }
+
+export async function getGlobalStats() {
+  await ensureDB();
+  const today = new Date().toISOString().split('T')[0];
+
+  // Total de cards globais por estado
+  const overview = await client.execute({
+    sql: `
+      SELECT
+        COUNT(*) as total_cards,
+        SUM(CASE WHEN repetitions = 0 THEN 1 ELSE 0 END) as new_cards,
+        SUM(CASE WHEN repetitions > 0 AND due_date <= ? THEN 1 ELSE 0 END) as due_today,
+        SUM(CASE WHEN due_date > ? THEN 1 ELSE 0 END) as scheduled,
+        SUM(CASE WHEN repetitions >= 3 THEN 1 ELSE 0 END) as mature,
+        ROUND(AVG(ease_factor), 2) as avg_ease,
+        ROUND(AVG(interval), 1) as avg_interval
+      FROM flashcards
+    `,
+    args: [today, today],
+  });
+
+  // Cards por matéria (ranking)
+  const bySubject = await client.execute({
+    sql: `
+      SELECT
+        s.name, s.color,
+        COUNT(f.id) as total,
+        SUM(CASE WHEN f.due_date <= ? THEN 1 ELSE 0 END) as due,
+        SUM(CASE WHEN f.repetitions = 0 THEN 1 ELSE 0 END) as new_cards,
+        SUM(CASE WHEN f.repetitions >= 3 THEN 1 ELSE 0 END) as mature,
+        ROUND(AVG(f.ease_factor), 2) as avg_ease
+      FROM subjects s
+      LEFT JOIN flashcards f ON f.subject_id = s.id
+      GROUP BY s.id, s.name, s.color
+      ORDER BY due DESC, total DESC
+    `,
+    args: [today],
+  });
+
+  // Próximos 7 dias de revisões agendadas
+  const forecast = await client.execute({
+    sql: `
+      SELECT
+        due_date,
+        COUNT(*) as count
+      FROM flashcards
+      WHERE due_date >= ? AND due_date <= date(?, '+7 days')
+      GROUP BY due_date
+      ORDER BY due_date ASC
+    `,
+    args: [today, today],
+  });
+
+  // Total de tempo estudado
+  const statsRow = await client.execute('SELECT total_study_seconds FROM user_stats WHERE id = 1');
+  const totalSeconds = Number((statsRow.rows[0] as any)?.total_study_seconds ?? 0);
+
+  return {
+    overview: overview.rows[0] as any,
+    bySubject: bySubject.rows as any[],
+    forecast: forecast.rows as any[],
+    totalSeconds,
+  };
+}

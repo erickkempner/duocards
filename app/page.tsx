@@ -12,7 +12,7 @@ export default async function Home() {
   const timeString = hours > 0 ? `${hours}h ${minutes}m` : `${minutes} min`;
 
   return (
-    <div className="container">
+    <div className="container" style={{ paddingBottom: 90 }}>
       {/* Header */}
       <div className="flex justify-between items-center mb-8">
         <h1 style={{ color: "var(--color-primary)" }}>Duocards</h1>
