@@ -1,9 +1,10 @@
 import { getGlobalStats } from '@/app/actions';
 import Link from 'next/link';
 import { ArrowLeft, BarChart2, Brain, Calendar, Flame, Target, TrendingUp } from 'lucide-react';
+import Heatmap from './Heatmap';
 
 export default async function StatsPage() {
-  const { overview, bySubject, forecast, totalSeconds } = await getGlobalStats();
+  const { overview, bySubject, forecast, heatmap, totalSeconds } = await getGlobalStats();
 
   const totalMinutes = Math.floor(totalSeconds / 60);
   const hours = Math.floor(totalMinutes / 60);
@@ -16,7 +17,8 @@ export default async function StatsPage() {
   const scheduled = Number(overview?.scheduled ?? 0);
   const mature = Number(overview?.mature ?? 0);
   const avgEase = Number(overview?.avg_ease ?? 2.5);
-  const avgInterval = Number(overview?.avg_interval ?? 0);
+
+  const easeHealth = Math.round(Math.max(0, Math.min(100, ((avgEase - 1.3) / (2.6 - 1.3)) * 100)));
 
   const maturityPct = total > 0 ? Math.round((mature / total) * 100) : 0;
   const maxForecast = Math.max(...forecast.map((r: any) => Number(r.count)), 1);
@@ -93,31 +95,33 @@ export default async function StatsPage() {
         </div>
       </div>
 
-      {/* SM-2 Indicadores */}
-      <div className="fade-in-delayed" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 16, animationDelay: '0.2s' }}>
-        <div className="card" style={{ padding: 16 }}>
-          <div className="flex items-center gap-2" style={{ marginBottom: 6 }}>
-            <TrendingUp size={16} color="#58CC02" />
-            <p style={{ margin: 0, fontSize: 11, color: 'var(--color-text-light)', fontWeight: 700 }}>FACILIDADE MÉDIA</p>
+      {/* Saúde da Memória & Histórico */}
+      <div className="fade-in-delayed" style={{ display: 'flex', flexDirection: 'column', gap: 12, marginBottom: 16, animationDelay: '0.2s' }}>
+        
+        <div className="card" style={{ padding: '16px 24px' }}>
+          <div className="flex items-center justify-between mb-4">
+            <div className="flex items-center gap-2">
+              <TrendingUp size={20} color="#58CC02" />
+              <h3 style={{ margin: 0, fontSize: 16 }}>Saúde da Memória</h3>
+            </div>
+            <span style={{ fontWeight: 900, color: easeHealth >= 80 ? '#58CC02' : easeHealth >= 50 ? '#FF9600' : '#FF4B4B', fontSize: 18 }}>
+              {easeHealth}%
+            </span>
           </div>
-          <p style={{ margin: 0, fontWeight: 900, fontSize: 24, color: avgEase >= 2.5 ? '#58CC02' : avgEase >= 2.0 ? '#FF9600' : '#FF4B4B' }}>
-            {avgEase.toFixed(2)}
-          </p>
-          <p style={{ margin: 0, fontSize: 11, color: 'var(--color-text-light)' }}>
-            {avgEase >= 2.5 ? '👍 Bom ritmo!' : avgEase >= 2.0 ? '⚠️ Revise mais' : '🔥 Precisa estudar'}
+          <div style={{ height: 12, backgroundColor: 'var(--color-border)', borderRadius: 6, overflow: 'hidden', marginBottom: 8 }}>
+            <div style={{ width: `${easeHealth}%`, height: '100%', background: easeHealth >= 80 ? '#58CC02' : easeHealth >= 50 ? '#FF9600' : '#FF4B4B', borderRadius: 6, transition: 'width 0.5s ease-out' }} />
+          </div>
+          <p style={{ margin: 0, fontSize: 12, color: 'var(--color-text-light)', textAlign: 'center' }}>
+            {easeHealth >= 80 ? '👍 Ótima retenção! Os intervalos estão crescendo.' : easeHealth >= 50 ? '⚠️ Atenção. Alguns cards estão muito difíceis.' : '🔥 Precisa estudar mais. Muitos erros recentes.'}
           </p>
         </div>
-        <div className="card" style={{ padding: 16 }}>
-          <div className="flex items-center gap-2" style={{ marginBottom: 6 }}>
-            <Calendar size={16} color="#1CB0F6" />
-            <p style={{ margin: 0, fontSize: 11, color: 'var(--color-text-light)', fontWeight: 700 }}>INTERVALO MÉDIO</p>
+
+        <div className="card" style={{ padding: '16px 24px' }}>
+          <div className="flex items-center gap-2 mb-4">
+            <Calendar size={20} color="#1CB0F6" />
+            <h3 style={{ margin: 0, fontSize: 16 }}>Histórico de Revisões</h3>
           </div>
-          <p style={{ margin: 0, fontWeight: 900, fontSize: 24, color: '#1CB0F6' }}>
-            {avgInterval > 0 ? `${avgInterval}d` : '—'}
-          </p>
-          <p style={{ margin: 0, fontSize: 11, color: 'var(--color-text-light)' }}>
-            {avgInterval >= 14 ? '🧠 Longo prazo!' : avgInterval >= 7 ? '✅ Progredindo' : 'Início do ciclo'}
-          </p>
+          <Heatmap data={heatmap} />
         </div>
       </div>
 

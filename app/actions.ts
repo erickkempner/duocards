@@ -353,8 +353,8 @@ export async function getGlobalStats() {
         SUM(CASE WHEN repetitions > 0 AND due_date <= ? THEN 1 ELSE 0 END) as due_today,
         SUM(CASE WHEN due_date > ? THEN 1 ELSE 0 END) as scheduled,
         SUM(CASE WHEN repetitions >= 3 THEN 1 ELSE 0 END) as mature,
-        ROUND(AVG(ease_factor), 2) as avg_ease,
-        ROUND(AVG(interval), 1) as avg_interval
+        ROUND(AVG(CASE WHEN repetitions > 0 THEN ease_factor ELSE NULL END), 2) as avg_ease,
+        ROUND(AVG(CASE WHEN repetitions > 0 THEN interval ELSE NULL END), 1) as avg_interval
       FROM flashcards
     `,
     args: [today, today],
@@ -392,6 +392,19 @@ export async function getGlobalStats() {
     args: [today, today],
   });
 
+  // Heatmap: histórico de estudos dos últimos 140 dias (20 semanas)
+  const heatmap = await client.execute({
+    sql: `
+      SELECT
+        review_date,
+        cards_reviewed
+      FROM daily_reviews
+      WHERE review_date >= date(?, '-140 days')
+      ORDER BY review_date ASC
+    `,
+    args: [today],
+  });
+
   // Total de tempo estudado
   const statsRow = await client.execute('SELECT total_study_seconds FROM user_stats WHERE id = 1');
   const totalSeconds = Number((statsRow.rows[0] as any)?.total_study_seconds ?? 0);
@@ -400,6 +413,7 @@ export async function getGlobalStats() {
     overview: overview.rows[0] as any,
     bySubject: bySubject.rows as any[],
     forecast: forecast.rows as any[],
+    heatmap: heatmap.rows as any[],
     totalSeconds,
   };
 }
