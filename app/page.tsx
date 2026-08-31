@@ -11,7 +11,10 @@ export default async function Home() {
     <div className="container" style={{ paddingBottom: 90 }}>
       {/* Header */}
       <div className="flex justify-between items-center mb-8 fade-in">
-        <h1 style={{ color: "var(--color-primary)" }}>Duocards</h1>
+        <div className="flex items-center gap-2">
+          <img src="/logo.png" alt="Logo Coruja" style={{ width: 40, height: 40, objectFit: 'contain' }} />
+          <h1 style={{ color: "var(--color-primary)", margin: 0, fontSize: 26 }}>Duocards</h1>
+        </div>
         <div className="flex items-center gap-4">
           <NotificationBell />
           <div className="flex items-center gap-1" style={{ color: studiedToday ? '#FF9600' : 'var(--color-text-light)', fontWeight: 900, fontSize: 18 }}>
