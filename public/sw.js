@@ -1,4 +1,4 @@
-const CACHE_NAME = 'duocards-v3';
+const CACHE_NAME = 'duocards-v4';
 const STATIC_ASSETS = [
   '/',
   '/manifest.json',
@@ -32,14 +32,17 @@ self.addEventListener('fetch', (event) => {
   // Skip non-GET and cross-origin requests
   if (request.method !== 'GET' || url.origin !== location.origin) return;
 
-  // For API routes and Next.js server actions — always go to network
-  if (url.pathname.startsWith('/api') || request.headers.get('content-type')?.includes('text/x-component')) {
+  // For API routes (like notifications) — always go to network
+  if (url.pathname.startsWith('/api')) {
     event.respondWith(fetch(request));
     return;
   }
 
-  // Network-first strategy for HTML pages (always fresh)
-  if (request.headers.get('accept')?.includes('text/html')) {
+  // Network-first strategy for HTML pages and Next.js RSC (Server Components) payloads
+  const isHtml = request.headers.get('accept')?.includes('text/html');
+  const isRsc = request.headers.get('RSC') === '1' || request.headers.get('content-type')?.includes('text/x-component');
+
+  if (isHtml || isRsc) {
     event.respondWith(
       fetch(request)
         .then((response) => {
@@ -47,7 +50,16 @@ self.addEventListener('fetch', (event) => {
           caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
           return response;
         })
-        .catch(() => caches.match(request))
+        .catch(async () => {
+          const cached = await caches.match(request);
+          if (cached) return cached;
+          
+          // If RSC fails and no cache, try to fallback to HTML cache (Next.js might hard reload)
+          if (isRsc) {
+            const htmlReq = new Request(request.url, { headers: { 'accept': 'text/html' } });
+            return caches.match(htmlReq);
+          }
+        })
     );
     return;
   }

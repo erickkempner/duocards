@@ -2,10 +2,16 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useEffect } from 'react';
 import { Home, BarChart2 } from 'lucide-react';
+import { setupOfflineSyncListeners } from '@/lib/offlineSync';
 
 export default function BottomNav() {
   const pathname = usePathname();
+
+  useEffect(() => {
+    setupOfflineSyncListeners();
+  }, []);
 
   const isHome = pathname === '/';
   const isStats = pathname === '/stats';

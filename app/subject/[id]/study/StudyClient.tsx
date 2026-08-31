@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { answerCard, finishSession } from '@/app/actions';
 import { X, RotateCcw, BrainCircuit, Check, FastForward } from 'lucide-react';
+import { queueOfflineAction } from '@/lib/offlineSync';
 
 type Card = {
   id: number;
@@ -130,8 +131,12 @@ export default function StudyClient({
         }());
       });
 
-      // Fire and forget to not block UI
-      finishSession(subjectId, secondsSpent, totalReviewed, totalCorrect).catch(console.error);
+      finishSession(subjectId, secondsSpent, totalReviewed, totalCorrect).catch(() => {
+        queueOfflineAction({
+          type: 'FINISH_SESSION',
+          payload: [subjectId, secondsSpent, totalReviewed, totalCorrect]
+        });
+      });
       
       // Always route away after 2.5s confetti
       setTimeout(() => router.push(`/subject/${subjectId}`), 2500);
@@ -153,14 +158,18 @@ export default function StudyClient({
   ));
 
   const handleAnswer = async (quality: 0 | 1 | 2 | 3) => {
-    // Fire-and-forget server update
     answerCard(
       currentCard.id,
       quality,
       currentCard.interval,
       currentCard.ease_factor,
       currentCard.repetitions,
-    );
+    ).catch(() => {
+      queueOfflineAction({
+        type: 'ANSWER_CARD',
+        payload: [currentCard.id, quality, currentCard.interval, currentCard.ease_factor, currentCard.repetitions]
+      });
+    });
 
     const newQueue = [...queue];
     newQueue.splice(currentIndex, 1);
@@ -195,8 +204,12 @@ export default function StudyClient({
 
   const handleQuit = () => {
     const secondsSpent = Math.floor((Date.now() - startTime) / 1000);
-    // Fire-and-forget to avoid blocking the UI
-    finishSession(subjectId, secondsSpent, totalReviewed, totalCorrect);
+    finishSession(subjectId, secondsSpent, totalReviewed, totalCorrect).catch(() => {
+      queueOfflineAction({
+        type: 'FINISH_SESSION',
+        payload: [subjectId, secondsSpent, totalReviewed, totalCorrect]
+      });
+    });
     router.push(`/subject/${subjectId}`);
   };
 
