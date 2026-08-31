@@ -1,4 +1,4 @@
-import { getSubject, getDailyQueue, getSubjectStats } from '@/app/actions';
+import { getSubject, getDailyQueue, getSubjectStats, getTopics } from '@/app/actions';
 import Link from 'next/link';
 import { ArrowLeft, Play, Plus, BookOpen, CalendarCheck, Sparkles } from 'lucide-react';
 import { redirect } from 'next/navigation';
@@ -12,6 +12,7 @@ export default async function SubjectPage({ params }: { params: Promise<{ id: st
 
   const queue = await getDailyQueue(subjectId);
   const stats = await getSubjectStats(subjectId);
+  const topics = await getTopics(subjectId);
   const pendingCount = queue.length;
   const isDoneToday = pendingCount === 0 && Number(stats?.total ?? 0) > 0;
 
@@ -68,6 +69,67 @@ export default async function SubjectPage({ params }: { params: Promise<{ id: st
         <Link href={`/subject/${subjectId}/new-card`} className="btn btn-outline w-full" style={{ padding: 14, fontSize: 16 }}>
           <Plus size={20} /> ADICIONAR FLASHCARD
         </Link>
+      </div>
+
+      {/* Tópicos / Submatérias */}
+      <div className="fade-in-delayed" style={{ marginTop: 40, animationDelay: '0.2s' }}>
+        <div className="flex justify-between items-center mb-4">
+          <h2 style={{ fontSize: 20, margin: 0 }}>Submatérias</h2>
+        </div>
+        
+        <div className="flex flex-col gap-3 mb-6">
+          {topics.map(topic => {
+            const topicPending = topic.due_count;
+            return (
+              <div key={topic.id} className="card card-interactive flex justify-between items-center" style={{ padding: '16px 20px' }}>
+                <div>
+                  <h3 style={{ margin: 0, fontSize: 16 }}>{topic.name}</h3>
+                  <p style={{ margin: 0, fontSize: 12, color: 'var(--color-text-light)' }}>
+                    {topic.total_cards} cards
+                  </p>
+                </div>
+                {topicPending > 0 ? (
+                  <Link href={`/subject/${subjectId}/study?topicId=${topic.id}`} className="btn btn-primary" style={{ padding: '8px 16px', fontSize: 14 }}>
+                    Estudar ({topicPending})
+                  </Link>
+                ) : topic.total_cards > 0 ? (
+                  <span className="btn btn-outline" style={{ padding: '8px 16px', fontSize: 14, opacity: 0.5 }}>Em dia</span>
+                ) : (
+                  <Link href={`/subject/${subjectId}/new-card?topicId=${topic.id}`} className="btn btn-outline" style={{ padding: '8px 16px', fontSize: 14 }}>
+                    + Cards
+                  </Link>
+                )}
+              </div>
+            );
+          })}
+          {topics.length === 0 && (
+            <p style={{ color: 'var(--color-text-light)', textAlign: 'center', margin: '16px 0' }}>
+              Nenhuma submatéria criada.
+            </p>
+          )}
+        </div>
+
+        {/* Create Topic Form */}
+        <form action={async (formData) => {
+          'use server';
+          const name = formData.get('name') as string;
+          if (name.trim()) {
+            const { createTopic } = await import('@/app/actions');
+            await createTopic(subjectId, name.trim());
+          }
+        }} className="flex gap-2">
+          <input 
+            type="text" 
+            name="name" 
+            placeholder="Nova submatéria (ex: Álgebra)" 
+            className="input-field" 
+            style={{ flex: 1 }}
+            required 
+          />
+          <button type="submit" className="btn btn-primary" style={{ padding: '0 20px' }}>
+            <Plus size={20} />
+          </button>
+        </form>
       </div>
     </div>
   );

@@ -102,18 +102,43 @@ export async function getSubject(id: number) {
   return result.rows[0] as any;
 }
 
-export async function createFlashcard(subjectId: number, frontText: string, frontImageBase64: string, backAnswer: string) {
+export async function createTopic(subjectId: number, name: string) {
+  await ensureDB();
+  await client.execute({ sql: 'INSERT INTO topics (subject_id, name) VALUES (?, ?)', args: [subjectId, name] });
+  revalidatePath(`/subject/${subjectId}`);
+}
+
+export async function getTopics(subjectId: number) {
+  await ensureDB();
+  const today = new Date().toISOString().split('T')[0];
+  const result = await client.execute({
+    sql: `
+      SELECT t.*, 
+             COUNT(f.id) as total_cards,
+             SUM(CASE WHEN f.due_date <= ? THEN 1 ELSE 0 END) as due_count
+      FROM topics t
+      LEFT JOIN flashcards f ON f.topic_id = t.id
+      WHERE t.subject_id = ?
+      GROUP BY t.id
+      ORDER BY t.name ASC
+    `,
+    args: [today, subjectId]
+  });
+  return result.rows;
+}
+
+export async function createFlashcard(subjectId: number, frontText: string, frontImageBase64: string, backAnswer: string, topicId: number | null = null) {
   await ensureDB();
   const today = new Date().toISOString().split('T')[0];
   await client.execute({
-    sql: 'INSERT INTO flashcards (subject_id, front_text, front_image, back_answer, due_date, interval, ease_factor, repetitions, card_type) VALUES (?, ?, ?, ?, ?, 0, 2.5, 0, ?)',
-    args: [subjectId, frontText, frontImageBase64, backAnswer, today, 'basic'],
+    sql: 'INSERT INTO flashcards (subject_id, topic_id, front_text, front_image, back_answer, due_date, interval, ease_factor, repetitions, card_type) VALUES (?, ?, ?, ?, ?, ?, 0, 2.5, 0, ?)',
+    args: [subjectId, topicId, frontText, frontImageBase64, backAnswer, today, 'basic'],
   });
   revalidatePath(`/subject/${subjectId}`);
   revalidatePath('/');
 }
 
-export async function createClozeFlashcards(subjectId: number, text: string, imageBase64: string) {
+export async function createClozeFlashcards(subjectId: number, text: string, imageBase64: string, topicId: number | null = null) {
   await ensureDB();
   const today = new Date().toISOString().split('T')[0];
   
@@ -138,8 +163,8 @@ export async function createClozeFlashcards(subjectId: number, text: string, ima
     backAnswer = backAnswer.replace(/\{\{(.*?)\}\}/g, '$1');
 
     await client.execute({
-      sql: 'INSERT INTO flashcards (subject_id, front_text, front_image, back_answer, due_date, interval, ease_factor, repetitions, card_type) VALUES (?, ?, ?, ?, ?, 0, 2.5, 0, ?)',
-      args: [subjectId, frontText, imageBase64, backAnswer, today, 'cloze'],
+      sql: 'INSERT INTO flashcards (subject_id, topic_id, front_text, front_image, back_answer, due_date, interval, ease_factor, repetitions, card_type) VALUES (?, ?, ?, ?, ?, ?, 0, 2.5, 0, ?)',
+      args: [subjectId, topicId, frontText, imageBase64, backAnswer, today, 'cloze'],
     });
   }
   
@@ -148,19 +173,29 @@ export async function createClozeFlashcards(subjectId: number, text: string, ima
 }
 
 // Returns cards due today (from SM-2 schedule) + "Again" re-queue for this session
-export async function getDailyQueue(subjectId: number) {
+export async function getDailyQueue(subjectId: number, topicId: number | null = null) {
   await ensureDB();
   const today = new Date().toISOString().split('T')[0];
+
+  let topicFilter = '';
+  let dueArgs: any[] = [subjectId, today];
+  let requeueArgs: any[] = [today, subjectId];
+  
+  if (topicId) {
+    topicFilter = 'AND f.topic_id = ?';
+    dueArgs.push(topicId);
+    requeueArgs.push(topicId);
+  }
 
   // Cards due today from SM-2 schedule
   const dueResult = await client.execute({
     sql: `
       SELECT f.*, 'due' as source
       FROM flashcards f
-      WHERE f.subject_id = ? AND f.due_date <= ?
+      WHERE f.subject_id = ? AND f.due_date <= ? ${topicFilter}
       ORDER BY f.due_date ASC, f.id ASC
     `,
-    args: [subjectId, today],
+    args: dueArgs,
   });
 
   // Cards in same-day re-queue (answered "Again" this session)
@@ -169,10 +204,10 @@ export async function getDailyQueue(subjectId: number) {
       SELECT f.*, 'requeue' as source, sq.order_index
       FROM study_queue sq
       JOIN flashcards f ON f.id = sq.flashcard_id
-      WHERE sq.session_date = ? AND f.subject_id = ?
+      WHERE sq.session_date = ? AND f.subject_id = ? ${topicFilter}
       ORDER BY sq.order_index ASC
     `,
-    args: [today, subjectId],
+    args: requeueArgs,
   });
 
   // Merge: due cards first, then re-queued

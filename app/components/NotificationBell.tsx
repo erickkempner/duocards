@@ -11,7 +11,15 @@ export default function NotificationBell() {
       setSupported(true);
       navigator.serviceWorker.ready.then(reg => {
         reg.pushManager.getSubscription().then(sub => {
-          if (sub) setSubscribed(true);
+          if (sub) {
+            setSubscribed(true);
+            // Sync with server in case it's missing from DB
+            fetch('/api/subscribe', {
+              method: 'POST',
+              body: JSON.stringify(sub),
+              headers: { 'Content-Type': 'application/json' }
+            }).catch(console.error);
+          }
         });
       });
     }

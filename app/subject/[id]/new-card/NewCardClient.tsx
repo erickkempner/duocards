@@ -1,0 +1,196 @@
+'use client';
+
+import { useState } from 'react';
+import { createFlashcard, createClozeFlashcards } from '@/app/actions';
+import { useRouter } from 'next/navigation';
+import Link from 'next/link';
+import { ArrowLeft, Image as ImageIcon } from 'lucide-react';
+
+type Topic = { id: number; name: string };
+
+export default function NewCardClient({ 
+  subjectId, 
+  topics, 
+  initialTopicId 
+}: { 
+  subjectId: number; 
+  topics: Topic[]; 
+  initialTopicId: number | null;
+}) {
+  const router = useRouter();
+
+  const [mode, setMode] = useState<'basic' | 'cloze'>('basic');
+  const [topicId, setTopicId] = useState<number | null>(initialTopicId);
+
+  // Basic State
+  const [frontText, setFrontText] = useState('');
+  const [backAnswer, setBackAnswer] = useState('');
+  
+  // Cloze State
+  const [clozeText, setClozeText] = useState('');
+
+  // Shared State
+  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [imagePreview, setImagePreview] = useState<string>('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setImageFile(file);
+
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        const maxW = 600;
+        const scale = Math.min(1, maxW / img.width);
+        canvas.width = img.width * scale;
+        canvas.height = img.height * scale;
+        const ctx = canvas.getContext('2d')!;
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        const compressed = canvas.toDataURL('image/jpeg', 0.75);
+        setImagePreview(compressed);
+      };
+      img.src = reader.result as string;
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    
+    if (mode === 'basic' && !backAnswer.trim()) return;
+    if (mode === 'cloze' && !clozeText.trim()) return;
+
+    setLoading(true);
+    try {
+      if (mode === 'basic') {
+        await createFlashcard(subjectId, frontText.trim(), imagePreview, backAnswer.trim(), topicId);
+      } else {
+        await createClozeFlashcards(subjectId, clozeText.trim(), imagePreview, topicId);
+      }
+      router.push(`/subject/${subjectId}`);
+    } catch (err: any) {
+      console.error(err);
+      setError(err.message || 'Erro ao salvar. Tente novamente.');
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="container" style={{ paddingBottom: 90 }}>
+      <Link href={`/subject/${subjectId}`} className="flex items-center gap-2 mb-6" style={{ color: 'var(--color-text-light)', textDecoration: 'none', fontWeight: 700 }}>
+        <ArrowLeft size={20} /> Voltar
+      </Link>
+
+      <h1 className="mb-4">Adicionar Flashcard</h1>
+
+      {/* Mode Tabs */}
+      <div style={{ display: 'flex', gap: 8, marginBottom: 24 }}>
+        <button 
+          type="button"
+          onClick={() => { setMode('basic'); setError(''); }}
+          className={`btn ${mode === 'basic' ? 'btn-primary' : 'btn-outline'}`}
+          style={{ flex: 1, padding: 12, fontSize: 14 }}
+        >
+          BÁSICO
+        </button>
+        <button 
+          type="button"
+          onClick={() => { setMode('cloze'); setError(''); }}
+          className={`btn ${mode === 'cloze' ? 'btn-primary' : 'btn-outline'}`}
+          style={{ flex: 1, padding: 12, fontSize: 14 }}
+        >
+          OMISSÃO (CLOZE)
+        </button>
+      </div>
+
+      <form onSubmit={handleSave} className="flex flex-col gap-6">
+        
+        {topics.length > 0 && (
+          <div className="card">
+            <h3 className="mb-2">Tópico / Submatéria</h3>
+            <select 
+              value={topicId || ''} 
+              onChange={e => setTopicId(e.target.value ? parseInt(e.target.value) : null)}
+              className="input-field"
+              style={{ width: '100%' }}
+            >
+              <option value="">Nenhum (Matéria Geral)</option>
+              {topics.map(t => (
+                <option key={t.id} value={t.id}>{t.name}</option>
+              ))}
+            </select>
+          </div>
+        )}
+
+        {mode === 'basic' ? (
+          <>
+            <div className="card">
+              <h3 className="mb-4">Frente do Card (Pergunta)</h3>
+              <div className="flex flex-col gap-4">
+                <input
+                  type="text"
+                  placeholder="Digite o texto da pergunta..."
+                  value={frontText}
+                  onChange={e => setFrontText(e.target.value)}
+                  className="input-field"
+                />
+              </div>
+            </div>
+
+            <div className="card">
+              <h3 className="mb-4" style={{ color: 'var(--color-primary)' }}>Verso do Card (Resposta)</h3>
+              <textarea
+                placeholder="Digite a resposta correta..."
+                value={backAnswer}
+                onChange={e => setBackAnswer(e.target.value)}
+                rows={3}
+                required
+                className="input-field"
+              />
+            </div>
+          </>
+        ) : (
+          <div className="card">
+            <h3 className="mb-2">Texto com Lacunas</h3>
+            <p style={{ color: 'var(--color-text-light)', fontSize: 14, marginBottom: 16 }}>
+              Coloque as palavras que quer esconder entre chaves. Ex:<br/>
+              A capital do Brasil é <b>{`{{Brasília}}`}</b>
+            </p>
+            <textarea
+              placeholder="Digite o texto usando {{palavra}}..."
+              value={clozeText}
+              onChange={e => setClozeText(e.target.value)}
+              rows={4}
+              required
+              className="input-field"
+            />
+          </div>
+        )}
+
+        <div className="card">
+          <label className="btn btn-outline w-full flex items-center justify-center gap-2 cursor-pointer" style={{ padding: 12 }}>
+            <ImageIcon size={20} /> {imageFile ? 'Trocar Imagem' : 'Adicionar Imagem (Opcional)'}
+            <input type="file" accept="image/*" style={{ display: 'none' }} onChange={handleImageChange} />
+          </label>
+          {imagePreview && (
+            <div className="mt-4 flex justify-center">
+              <img src={imagePreview} className="image-preview" alt="Preview" />
+            </div>
+          )}
+        </div>
+
+        {error && <p style={{ color: 'var(--color-danger)', textAlign: 'center', fontWeight: 'bold' }}>{error}</p>}
+
+        <button type="submit" className="btn btn-primary mt-2" disabled={loading || (mode === 'basic' ? !backAnswer.trim() : !clozeText.trim())}>
+          {loading ? 'SALVANDO...' : mode === 'cloze' ? 'GERAR FLASHCARDS' : 'CRIAR FLASHCARD'}
+        </button>
+      </form>
+    </div>
+  );
+}

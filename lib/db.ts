@@ -63,6 +63,14 @@ export async function initDB() {
       auth TEXT NOT NULL,
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP
     );
+
+    CREATE TABLE IF NOT EXISTS topics (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      subject_id INTEGER NOT NULL,
+      name TEXT NOT NULL,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (subject_id) REFERENCES subjects (id) ON DELETE CASCADE
+    );
   `);
 
   // Safe migrations — only add columns that may not exist yet
@@ -72,6 +80,7 @@ export async function initDB() {
     `ALTER TABLE flashcards ADD COLUMN repetitions INTEGER DEFAULT 0`,
     `ALTER TABLE flashcards ADD COLUMN due_date DATE DEFAULT (DATE('now'))`,
     `ALTER TABLE flashcards ADD COLUMN card_type TEXT DEFAULT 'basic'`,
+    `ALTER TABLE flashcards ADD COLUMN topic_id INTEGER DEFAULT NULL REFERENCES topics(id) ON DELETE SET NULL`,
     `ALTER TABLE user_stats ADD COLUMN current_streak INTEGER DEFAULT 0`,
     `ALTER TABLE user_stats ADD COLUMN best_streak INTEGER DEFAULT 0`,
     `ALTER TABLE user_stats ADD COLUMN last_study_date DATE DEFAULT NULL`,
