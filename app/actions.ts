@@ -124,7 +124,13 @@ export async function getTopics(subjectId: number) {
     `,
     args: [today, subjectId]
   });
-  return result.rows;
+  return result.rows.map(r => ({
+    id: Number(r.id),
+    name: String(r.name),
+    subject_id: Number(r.subject_id),
+    total_cards: Number(r.total_cards ?? 0),
+    due_count: Number(r.due_count ?? 0)
+  }));
 }
 
 export async function createFlashcard(subjectId: number, frontText: string, frontImageBase64: string, backAnswer: string, topicId: number | null = null) {
