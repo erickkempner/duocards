@@ -130,9 +130,11 @@ export default function StudyClient({
         }());
       });
 
-      finishSession(subjectId, secondsSpent, totalReviewed, totalCorrect).then(() => {
-        setTimeout(() => router.push(`/subject/${subjectId}`), 2500); // Wait for confetti
-      });
+      // Fire and forget to not block UI
+      finishSession(subjectId, secondsSpent, totalReviewed, totalCorrect).catch(console.error);
+      
+      // Always route away after 2.5s confetti
+      setTimeout(() => router.push(`/subject/${subjectId}`), 2500);
     }
     return (
       <div className="container text-center flex flex-col justify-center items-center fade-in" style={{ minHeight: '80vh', gap: 24 }}>
