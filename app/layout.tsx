@@ -15,7 +15,14 @@ export const metadata: Metadata = {
     telephone: false,
   },
   icons: {
-    apple: "/icons/icon-192.png",
+    icon: [
+      { url: '/favicon.ico' },
+      { url: '/icons/icon-192.png', type: 'image/png', sizes: '192x192' },
+      { url: '/icons/icon-512.png', type: 'image/png', sizes: '512x512' },
+    ],
+    apple: [
+      { url: '/apple-icon.png' }
+    ]
   },
 };
 
@@ -37,7 +44,7 @@ export default function RootLayout({
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="default" />
         <meta name="apple-mobile-web-app-title" content="Duocards" />
-        <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+        <link rel="apple-touch-icon" href="/apple-icon.png" />
       </head>
       <body suppressHydrationWarning>
         {children}
