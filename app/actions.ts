@@ -219,15 +219,107 @@ export async function answerCard(
   }
 }
 
-export async function finishSession(subjectId: number, secondsSpent: number) {
+export async function finishSession(subjectId: number, secondsSpent: number, cardsReviewed: number, cardsCorrect: number) {
   await ensureDB();
+  const today = new Date().toISOString().split('T')[0];
+
+  // Update total time
   await client.execute({
     sql: `UPDATE user_stats SET total_study_seconds = total_study_seconds + ? WHERE id = 1`,
     args: [secondsSpent],
   });
+
+  // Calculate streak
+  const statsRow = await client.execute('SELECT current_streak, best_streak, last_study_date FROM user_stats WHERE id = 1');
+  const row = statsRow.rows[0] as any;
+  const lastDate: string | null = row?.last_study_date ?? null;
+  let streak = Number(row?.current_streak ?? 0);
+  let bestStreak = Number(row?.best_streak ?? 0);
+
+  if (lastDate === today) {
+    // Already studied today — don't change streak
+  } else {
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    const yesterdayStr = yesterday.toISOString().split('T')[0];
+
+    if (lastDate === yesterdayStr) {
+      // Consecutive day — increase streak
+      streak += 1;
+    } else {
+      // Gap — reset streak to 1
+      streak = 1;
+    }
+    if (streak > bestStreak) bestStreak = streak;
+  }
+
+  await client.execute({
+    sql: `UPDATE user_stats SET current_streak = ?, best_streak = ?, last_study_date = ? WHERE id = 1`,
+    args: [streak, bestStreak, today],
+  });
+
+  // Save daily_reviews
+  await client.execute({
+    sql: `
+      INSERT INTO daily_reviews (review_date, cards_reviewed, cards_correct, study_seconds)
+      VALUES (?, ?, ?, ?)
+      ON CONFLICT(review_date) DO UPDATE SET
+        cards_reviewed = cards_reviewed + excluded.cards_reviewed,
+        cards_correct = cards_correct + excluded.cards_correct,
+        study_seconds = study_seconds + excluded.study_seconds
+    `,
+    args: [today, cardsReviewed, cardsCorrect, secondsSpent],
+  });
+
   revalidatePath('/');
   revalidatePath(`/subject/${subjectId}`);
+  revalidatePath('/stats');
 }
+
+export async function getStreakData() {
+  await ensureDB();
+  const row = await client.execute('SELECT current_streak, best_streak, last_study_date, total_study_seconds FROM user_stats WHERE id = 1');
+  const r = row.rows[0] as any;
+  const today = new Date().toISOString().split('T')[0];
+  const studiedToday = r?.last_study_date === today;
+  return {
+    currentStreak: Number(r?.current_streak ?? 0),
+    bestStreak: Number(r?.best_streak ?? 0),
+    studiedToday,
+    totalSeconds: Number(r?.total_study_seconds ?? 0),
+  };
+}
+
+export async function savePushSubscription(endpoint: string, p256dh: string, auth: string) {
+  await ensureDB();
+  await client.execute({
+    sql: `INSERT OR REPLACE INTO push_subscriptions (endpoint, p256dh, auth) VALUES (?, ?, ?)`,
+    args: [endpoint, p256dh, auth],
+  });
+}
+
+export async function removePushSubscription(endpoint: string) {
+  await ensureDB();
+  await client.execute({
+    sql: `DELETE FROM push_subscriptions WHERE endpoint = ?`,
+    args: [endpoint],
+  });
+}
+
+export async function getDailyHistory(days = 7) {
+  await ensureDB();
+  const result = await client.execute({
+    sql: `
+      SELECT review_date, cards_reviewed, cards_correct, study_seconds
+      FROM daily_reviews
+      ORDER BY review_date DESC
+      LIMIT ?
+    `,
+    args: [days],
+  });
+  return result.rows as any[];
+}
+
 
 export async function getSubjectStats(subjectId: number) {
   await ensureDB();

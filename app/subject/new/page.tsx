@@ -31,7 +31,7 @@ export default function NewSubject() {
   };
 
   return (
-    <div className="container">
+    <div className="container" style={{ paddingBottom: 90 }}>
       <Link href="/" className="flex items-center gap-2 mb-8" style={{ color: 'var(--color-text-light)', textDecoration: 'none', fontWeight: 700 }}>
         <ArrowLeft size={20} /> Voltar
       </Link>

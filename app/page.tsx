@@ -1,24 +1,23 @@
-import { getSubjects, getUserStats } from "./actions";
+import { getSubjects, getStreakData } from "./actions";
 import Link from "next/link";
 import { Flame, Plus, CheckCircle2, BookOpen } from "lucide-react";
+import NotificationBell from "./components/NotificationBell";
 
 export default async function Home() {
-  const stats = await getUserStats();
+  const { currentStreak, studiedToday } = await getStreakData();
   const subjects = await getSubjects();
-
-  const totalMinutes = Math.floor(stats / 60);
-  const hours = Math.floor(totalMinutes / 60);
-  const minutes = totalMinutes % 60;
-  const timeString = hours > 0 ? `${hours}h ${minutes}m` : `${minutes} min`;
 
   return (
     <div className="container" style={{ paddingBottom: 90 }}>
       {/* Header */}
       <div className="flex justify-between items-center mb-8">
         <h1 style={{ color: "var(--color-primary)" }}>Duocards</h1>
-        <div className="flex items-center gap-2" style={{ color: "var(--color-warning)", fontWeight: 800 }}>
-          <Flame fill="var(--color-warning)" />
-          <span>{timeString}</span>
+        <div className="flex items-center gap-4">
+          <NotificationBell />
+          <div className="flex items-center gap-1" style={{ color: studiedToday ? '#FF9600' : 'var(--color-text-light)', fontWeight: 900, fontSize: 18 }}>
+            <Flame fill={studiedToday ? '#FF9600' : 'transparent'} strokeWidth={studiedToday ? 0 : 2} size={24} />
+            <span>{currentStreak}</span>
+          </div>
         </div>
       </div>
 

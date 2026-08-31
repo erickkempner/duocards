@@ -73,7 +73,7 @@ export default function NewCard() {
   };
 
   return (
-    <div className="container">
+    <div className="container" style={{ paddingBottom: 90 }}>
       <Link href={`/subject/${subjectId}`} className="flex items-center gap-2 mb-6" style={{ color: 'var(--color-text-light)', textDecoration: 'none', fontWeight: 700 }}>
         <ArrowLeft size={20} /> Voltar
       </Link>

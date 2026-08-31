@@ -16,7 +16,7 @@ export default async function SubjectPage({ params }: { params: Promise<{ id: st
   const isDoneToday = pendingCount === 0 && Number(stats?.total ?? 0) > 0;
 
   return (
-    <div className="container">
+    <div className="container" style={{ paddingBottom: 90 }}>
       <Link href="/" className="flex items-center gap-2 mb-8" style={{ color: 'var(--color-text-light)', textDecoration: 'none', fontWeight: 700 }}>
         <ArrowLeft size={20} /> Voltar
       </Link>

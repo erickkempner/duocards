@@ -6,7 +6,7 @@ const client = createClient({
 });
 
 export async function initDB() {
-  // Create tables
+  // Core tables
   await client.executeMultiple(`
     CREATE TABLE IF NOT EXISTS subjects (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -22,7 +22,6 @@ export async function initDB() {
       front_image TEXT,
       back_answer TEXT NOT NULL,
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-      -- SM-2 SRS fields
       interval INTEGER DEFAULT 0,
       ease_factor REAL DEFAULT 2.5,
       repetitions INTEGER DEFAULT 0,
@@ -31,7 +30,6 @@ export async function initDB() {
       FOREIGN KEY (subject_id) REFERENCES subjects (id) ON DELETE CASCADE
     );
 
-    -- same-day re-queue for cards answered "Again" in current session
     CREATE TABLE IF NOT EXISTS study_queue (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       flashcard_id INTEGER NOT NULL UNIQUE,
@@ -42,38 +40,44 @@ export async function initDB() {
 
     CREATE TABLE IF NOT EXISTS user_stats (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
-      total_study_seconds INTEGER DEFAULT 0
+      total_study_seconds INTEGER DEFAULT 0,
+      current_streak INTEGER DEFAULT 0,
+      best_streak INTEGER DEFAULT 0,
+      last_study_date DATE DEFAULT NULL
     );
 
-    INSERT OR IGNORE INTO user_stats (id, total_study_seconds) VALUES (1, 0);
+    INSERT OR IGNORE INTO user_stats (id) VALUES (1);
+
+    CREATE TABLE IF NOT EXISTS daily_reviews (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      review_date DATE NOT NULL UNIQUE,
+      cards_reviewed INTEGER DEFAULT 0,
+      cards_correct INTEGER DEFAULT 0,
+      study_seconds INTEGER DEFAULT 0
+    );
+
+    CREATE TABLE IF NOT EXISTS push_subscriptions (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      endpoint TEXT NOT NULL UNIQUE,
+      p256dh TEXT NOT NULL,
+      auth TEXT NOT NULL,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    );
   `);
 
-  // Migrations: add SRS columns if they don't exist (for existing DBs)
+  // Safe migrations — only add columns that may not exist yet
   const migrations = [
     `ALTER TABLE flashcards ADD COLUMN interval INTEGER DEFAULT 0`,
     `ALTER TABLE flashcards ADD COLUMN ease_factor REAL DEFAULT 2.5`,
     `ALTER TABLE flashcards ADD COLUMN repetitions INTEGER DEFAULT 0`,
     `ALTER TABLE flashcards ADD COLUMN due_date DATE DEFAULT (DATE('now'))`,
     `ALTER TABLE flashcards ADD COLUMN card_type TEXT DEFAULT 'basic'`,
+    `ALTER TABLE user_stats ADD COLUMN current_streak INTEGER DEFAULT 0`,
+    `ALTER TABLE user_stats ADD COLUMN best_streak INTEGER DEFAULT 0`,
+    `ALTER TABLE user_stats ADD COLUMN last_study_date DATE DEFAULT NULL`,
   ];
   for (const sql of migrations) {
-    try { await client.execute(sql); } catch { /* column already exists, ignore */ }
-  }
-
-  // Force recreate study_queue to apply SM-2 schema (it's temporary data anyway)
-  try {
-    await client.execute(`DROP TABLE IF EXISTS study_queue`);
-    await client.execute(`
-      CREATE TABLE study_queue (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        flashcard_id INTEGER NOT NULL UNIQUE,
-        session_date DATE NOT NULL,
-        order_index INTEGER DEFAULT 0,
-        FOREIGN KEY (flashcard_id) REFERENCES flashcards (id) ON DELETE CASCADE
-      )
-    `);
-  } catch (err) {
-    console.error('Error recreating study_queue:', err);
+    try { await client.execute(sql); } catch { /* already exists */ }
   }
 }
 

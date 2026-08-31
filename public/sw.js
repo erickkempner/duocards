@@ -1,4 +1,4 @@
-const CACHE_NAME = 'duocards-v2';
+const CACHE_NAME = 'duocards-v3';
 const STATIC_ASSETS = [
   '/',
   '/manifest.json',
@@ -63,6 +63,44 @@ self.addEventListener('fetch', (event) => {
         }
         return response;
       });
+    })
+  );
+});
+
+// Handle Push Notifications
+self.addEventListener('push', function(event) {
+  let data = {};
+  try {
+    data = event.data.json();
+  } catch (e) {
+    data = { title: 'Duocards', body: 'Hora de estudar!' };
+  }
+
+  const options = {
+    body: data.body,
+    icon: data.icon || '/icons/icon-192.png',
+    badge: data.badge || '/icons/icon-192.png',
+    data: { url: data.url || '/' },
+    vibrate: [200, 100, 200, 100, 200, 100, 200],
+    requireInteraction: true
+  };
+
+  event.waitUntil(
+    self.registration.showNotification(data.title, options)
+  );
+});
+
+self.addEventListener('notificationclick', function(event) {
+  event.notification.close();
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window' }).then(function(clientList) {
+      for (let i = 0; i < clientList.length; i++) {
+        let client = clientList[i];
+        if (client.url.includes(event.notification.data.url) && 'focus' in client)
+          return client.focus();
+      }
+      if (self.clients.openWindow)
+        return self.clients.openWindow(event.notification.data.url);
     })
   );
 });

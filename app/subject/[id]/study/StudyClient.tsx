@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { answerCard, finishSession } from '@/app/actions';
-import { X, RotateCcw } from 'lucide-react';
+import { X, RotateCcw, BrainCircuit, Check, FastForward } from 'lucide-react';
 
 type Card = {
   id: number;
@@ -55,14 +55,53 @@ export default function StudyClient({
   const [startTime] = useState(Date.now());
   const [saving, setSaving] = useState(false);
   const [totalReviewed, setTotalReviewed] = useState(0);
+  const [totalCorrect, setTotalCorrect] = useState(0);
   const [clozeInput, setClozeInput] = useState('');
+
+  // Web Audio sound effects
+  const playSound = (type: 'correct' | 'wrong' | 'finish') => {
+    try {
+      const ctx = new (window.AudioContext || (window as any).webkitAudioContext)();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+
+      if (type === 'correct') {
+        osc.frequency.setValueAtTime(523, ctx.currentTime);       // C5
+        osc.frequency.setValueAtTime(659, ctx.currentTime + 0.1); // E5
+        gain.gain.setValueAtTime(0.3, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
+        osc.start(); osc.stop(ctx.currentTime + 0.35);
+      } else if (type === 'wrong') {
+        osc.frequency.setValueAtTime(220, ctx.currentTime);
+        osc.type = 'sawtooth';
+        gain.gain.setValueAtTime(0.2, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.25);
+        osc.start(); osc.stop(ctx.currentTime + 0.25);
+      } else if (type === 'finish') {
+        const freqs = [523, 659, 784, 1047];
+        freqs.forEach((f, i) => {
+          const o2 = ctx.createOscillator();
+          const g2 = ctx.createGain();
+          o2.connect(g2); g2.connect(ctx.destination);
+          o2.frequency.value = f;
+          g2.gain.setValueAtTime(0.25, ctx.currentTime + i * 0.12);
+          g2.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.12 + 0.3);
+          o2.start(ctx.currentTime + i * 0.12);
+          o2.stop(ctx.currentTime + i * 0.12 + 0.3);
+        });
+      }
+    } catch { /* AudioContext not available */ }
+  };
 
   // All done
   if (queue.length === 0) {
     if (!saving) {
       setSaving(true);
       const secondsSpent = Math.floor((Date.now() - startTime) / 1000);
-      finishSession(subjectId, secondsSpent).then(() => {
+      playSound('finish');
+      finishSession(subjectId, secondsSpent, totalReviewed, totalCorrect).then(() => {
         router.push(`/subject/${subjectId}`);
       });
     }
@@ -70,14 +109,13 @@ export default function StudyClient({
       <div className="container text-center flex flex-col justify-center items-center" style={{ minHeight: '80vh', gap: 24 }}>
         <div style={{ fontSize: 64 }}>🎉</div>
         <h2 style={{ color: 'var(--color-primary)' }}>Sessão Concluída!</h2>
-        <p style={{ color: 'var(--color-text-light)' }}>{totalReviewed} cards revisados</p>
+        <p style={{ color: 'var(--color-text-light)' }}>{totalReviewed} cards revisados · {totalCorrect} acertos</p>
         <p>Salvando o seu progresso...</p>
       </div>
     );
   }
 
   const currentCard = queue[currentIndex];
-  // Count of unique "again" cards still in queue vs total remaining
   const remaining = queue.length;
   const progressPercentage = Math.min(100, Math.max(5,
     (totalReviewed / (totalReviewed + remaining)) * 100
@@ -97,7 +135,8 @@ export default function StudyClient({
     newQueue.splice(currentIndex, 1);
 
     if (quality === 0) {
-      // "Again" — reinsert at end of current queue with updated ease/repetitions
+      playSound('wrong');
+      // "Again" — reinsert at end of current queue
       const updatedCard: Card = {
         ...currentCard,
         ease_factor: Math.max(1.3, currentCard.ease_factor - 0.2),
@@ -106,7 +145,9 @@ export default function StudyClient({
       };
       newQueue.push(updatedCard);
     } else {
+      playSound('correct');
       setTotalReviewed(t => t + 1);
+      if (quality >= 2) setTotalCorrect(c => c + 1);
     }
 
     setIsFlipped(false);
@@ -118,7 +159,7 @@ export default function StudyClient({
 
   const handleQuit = async () => {
     const secondsSpent = Math.floor((Date.now() - startTime) / 1000);
-    await finishSession(subjectId, secondsSpent);
+    await finishSession(subjectId, secondsSpent, totalReviewed, totalCorrect);
     router.push(`/subject/${subjectId}`);
   };
 
@@ -260,13 +301,13 @@ export default function StudyClient({
                 style={{
                   display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4,
                   padding: '12px 4px', borderRadius: 16,
-                  background: '#FF4B4B', border: 'none',
-                  boxShadow: '0 4px 0 #EA2B2B', cursor: 'pointer',
+                  background: 'var(--color-danger)', border: 'none',
+                  boxShadow: '0 4px 0 var(--color-danger-shadow)', cursor: 'pointer',
                   color: 'white', fontFamily: 'Nunito, sans-serif',
                   transition: 'all 0.1s',
                 }}
-                onMouseDown={e => { (e.currentTarget as HTMLElement).style.transform = 'translateY(4px)'; (e.currentTarget as HTMLElement).style.boxShadow = '0 0 0 #EA2B2B'; }}
-                onMouseUp={e => { (e.currentTarget as HTMLElement).style.transform = ''; (e.currentTarget as HTMLElement).style.boxShadow = '0 4px 0 #EA2B2B'; }}
+                onMouseDown={e => { (e.currentTarget as HTMLElement).style.transform = 'translateY(4px)'; (e.currentTarget as HTMLElement).style.boxShadow = 'none'; }}
+                onMouseUp={e => { (e.currentTarget as HTMLElement).style.transform = ''; (e.currentTarget as HTMLElement).style.boxShadow = '0 4px 0 var(--color-danger-shadow)'; }}
               >
                 <RotateCcw size={18} />
                 <span style={{ fontWeight: 800, fontSize: 13 }}>ERREI</span>
@@ -279,14 +320,15 @@ export default function StudyClient({
                 style={{
                   display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4,
                   padding: '12px 4px', borderRadius: 16,
-                  background: '#FF9600', border: 'none',
-                  boxShadow: '0 4px 0 #CC7800', cursor: 'pointer',
-                  color: 'white', fontFamily: 'Nunito, sans-serif',
+                  background: 'var(--color-warning)', border: 'none',
+                  boxShadow: '0 4px 0 var(--color-warning-shadow)', cursor: 'pointer',
+                  color: '#333', fontFamily: 'Nunito, sans-serif',
                   transition: 'all 0.1s',
                 }}
-                onMouseDown={e => { (e.currentTarget as HTMLElement).style.transform = 'translateY(4px)'; (e.currentTarget as HTMLElement).style.boxShadow = '0 0 0 #CC7800'; }}
-                onMouseUp={e => { (e.currentTarget as HTMLElement).style.transform = ''; (e.currentTarget as HTMLElement).style.boxShadow = '0 4px 0 #CC7800'; }}
+                onMouseDown={e => { (e.currentTarget as HTMLElement).style.transform = 'translateY(4px)'; (e.currentTarget as HTMLElement).style.boxShadow = 'none'; }}
+                onMouseUp={e => { (e.currentTarget as HTMLElement).style.transform = ''; (e.currentTarget as HTMLElement).style.boxShadow = '0 4px 0 var(--color-warning-shadow)'; }}
               >
+                <BrainCircuit size={18} />
                 <span style={{ fontWeight: 800, fontSize: 13 }}>DIFÍCIL</span>
                 <span style={{ fontSize: 11, opacity: 0.85 }}>{hardLabel}</span>
               </button>
@@ -297,14 +339,15 @@ export default function StudyClient({
                 style={{
                   display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4,
                   padding: '12px 4px', borderRadius: 16,
-                  background: '#1CB0F6', border: 'none',
-                  boxShadow: '0 4px 0 #1899D6', cursor: 'pointer',
+                  background: 'var(--color-primary)', border: 'none',
+                  boxShadow: '0 4px 0 var(--color-primary-shadow)', cursor: 'pointer',
                   color: 'white', fontFamily: 'Nunito, sans-serif',
                   transition: 'all 0.1s',
                 }}
-                onMouseDown={e => { (e.currentTarget as HTMLElement).style.transform = 'translateY(4px)'; (e.currentTarget as HTMLElement).style.boxShadow = '0 0 0 #1899D6'; }}
-                onMouseUp={e => { (e.currentTarget as HTMLElement).style.transform = ''; (e.currentTarget as HTMLElement).style.boxShadow = '0 4px 0 #1899D6'; }}
+                onMouseDown={e => { (e.currentTarget as HTMLElement).style.transform = 'translateY(4px)'; (e.currentTarget as HTMLElement).style.boxShadow = 'none'; }}
+                onMouseUp={e => { (e.currentTarget as HTMLElement).style.transform = ''; (e.currentTarget as HTMLElement).style.boxShadow = '0 4px 0 var(--color-primary-shadow)'; }}
               >
+                <Check size={18} />
                 <span style={{ fontWeight: 800, fontSize: 13 }}>BOM</span>
                 <span style={{ fontSize: 11, opacity: 0.85 }}>{goodLabel}</span>
               </button>
@@ -315,14 +358,15 @@ export default function StudyClient({
                 style={{
                   display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4,
                   padding: '12px 4px', borderRadius: 16,
-                  background: '#58CC02', border: 'none',
-                  boxShadow: '0 4px 0 #58A700', cursor: 'pointer',
+                  background: 'var(--color-secondary)', border: 'none',
+                  boxShadow: '0 4px 0 var(--color-secondary-shadow)', cursor: 'pointer',
                   color: 'white', fontFamily: 'Nunito, sans-serif',
                   transition: 'all 0.1s',
                 }}
-                onMouseDown={e => { (e.currentTarget as HTMLElement).style.transform = 'translateY(4px)'; (e.currentTarget as HTMLElement).style.boxShadow = '0 0 0 #58A700'; }}
-                onMouseUp={e => { (e.currentTarget as HTMLElement).style.transform = ''; (e.currentTarget as HTMLElement).style.boxShadow = '0 4px 0 #58A700'; }}
+                onMouseDown={e => { (e.currentTarget as HTMLElement).style.transform = 'translateY(4px)'; (e.currentTarget as HTMLElement).style.boxShadow = 'none'; }}
+                onMouseUp={e => { (e.currentTarget as HTMLElement).style.transform = ''; (e.currentTarget as HTMLElement).style.boxShadow = '0 4px 0 var(--color-secondary-shadow)'; }}
               >
+                <FastForward size={18} />
                 <span style={{ fontWeight: 800, fontSize: 13 }}>FÁCIL</span>
                 <span style={{ fontSize: 11, opacity: 0.85 }}>{easyLabel}</span>
               </button>
