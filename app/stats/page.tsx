@@ -173,10 +173,10 @@ export default async function StatsPage() {
         <div className="flex flex-col gap-4">
           {bySubject.map((s: any, i: number) => {
             const subTotal = Number(s.total ?? 0);
-            const subMature = Number(s.mature ?? 0);
-            const subPct = subTotal > 0 ? Math.round((subMature / subTotal) * 100) : 0;
-            const subDue = Number(s.due ?? 0);
             const subNew = Number(s.new_cards ?? 0);
+            const subSeen = subTotal - subNew;
+            const subPct = subTotal > 0 ? Math.round((subSeen / subTotal) * 100) : 0;
+            const subDue = Number(s.due ?? 0);
             return (
               <div key={i}>
                 <div className="flex justify-between items-center" style={{ marginBottom: 4 }}>
@@ -185,7 +185,7 @@ export default async function StatsPage() {
                     <span style={{ fontWeight: 800, fontSize: 14 }}>{s.name}</span>
                   </div>
                   <span style={{ fontSize: 12, color: 'var(--color-text-light)', fontWeight: 700 }}>
-                    {subTotal} cards · {subPct}%
+                    {subTotal} cards · {subPct}% vistos
                   </span>
                 </div>
                 <div style={{ height: 10, backgroundColor: 'var(--color-border)', borderRadius: 6, overflow: 'hidden', marginBottom: 4 }}>
