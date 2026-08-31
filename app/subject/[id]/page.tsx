@@ -16,12 +16,12 @@ export default async function SubjectPage({ params }: { params: Promise<{ id: st
   const isDoneToday = pendingCount === 0 && Number(stats?.total ?? 0) > 0;
 
   return (
-    <div className="container" style={{ paddingBottom: 90 }}>
+    <div className="container fade-in" style={{ paddingBottom: 90 }}>
       <Link href="/" className="flex items-center gap-2 mb-8" style={{ color: 'var(--color-text-light)', textDecoration: 'none', fontWeight: 700 }}>
         <ArrowLeft size={20} /> Voltar
       </Link>
 
-      <div className="flex flex-col items-center mb-8 text-center">
+      <div className="flex flex-col items-center mb-8 text-center fade-in-delayed" style={{ animationDelay: '0.05s' }}>
         <div style={{ backgroundColor: subject.color, width: 80, height: 80, borderRadius: '50%', marginBottom: 16, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <BookOpen color="white" size={36} />
         </div>
@@ -31,7 +31,7 @@ export default async function SubjectPage({ params }: { params: Promise<{ id: st
 
       {/* Stats row */}
       {stats && Number(stats.total) > 0 && (
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 12, marginBottom: 24 }}>
+        <div className="fade-in-delayed" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 12, marginBottom: 24, animationDelay: '0.1s' }}>
           <div className="card text-center" style={{ padding: '16px 8px' }}>
             <p style={{ fontSize: 26, fontWeight: 900, color: '#1CB0F6', margin: 0 }}>{stats.new_cards ?? 0}</p>
             <p style={{ fontSize: 12, color: 'var(--color-text-light)', fontWeight: 700, margin: 0 }}>Novos</p>
@@ -47,7 +47,7 @@ export default async function SubjectPage({ params }: { params: Promise<{ id: st
         </div>
       )}
 
-      <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-4 fade-in-delayed" style={{ animationDelay: '0.15s' }}>
         {isDoneToday ? (
           <div className="card text-center" style={{ borderColor: 'var(--color-primary)', backgroundColor: '#EBF8E1', marginBottom: 4 }}>
             <CalendarCheck size={40} color="var(--color-primary)" style={{ margin: '0 auto 8px' }} />

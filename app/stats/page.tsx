@@ -24,7 +24,7 @@ export default async function StatsPage() {
   const today = new Date();
 
   return (
-    <div className="container" style={{ paddingBottom: 100 }}>
+    <div className="container fade-in" style={{ paddingBottom: 100 }}>
       {/* Header */}
       <div className="flex items-center gap-4 mb-6">
         <Link href="/" style={{ color: 'var(--color-text-light)', textDecoration: 'none' }}>
@@ -34,7 +34,7 @@ export default async function StatsPage() {
       </div>
 
       {/* Tempo total */}
-      <div className="card mb-4" style={{ background: 'linear-gradient(135deg, #58CC02 0%, #3fa801 100%)', border: 'none' }}>
+      <div className="card mb-4 fade-in-delayed" style={{ background: 'linear-gradient(135deg, #58CC02 0%, #3fa801 100%)', border: 'none', animationDelay: '0.05s' }}>
         <div className="flex items-center gap-4">
           <Flame size={40} fill="white" color="white" />
           <div>
@@ -45,7 +45,7 @@ export default async function StatsPage() {
       </div>
 
       {/* Overview Grid */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 16 }}>
+      <div className="fade-in-delayed" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 16, animationDelay: '0.1s' }}>
         <div className="card text-center" style={{ padding: '16px 8px' }}>
           <p style={{ fontSize: 30, fontWeight: 900, color: '#1CB0F6', margin: 0 }}>{total}</p>
           <p style={{ fontSize: 12, color: 'var(--color-text-light)', fontWeight: 700, margin: 0 }}>Total de Cards</p>
@@ -65,7 +65,7 @@ export default async function StatsPage() {
       </div>
 
       {/* Maturidade */}
-      <div className="card mb-4">
+      <div className="card mb-4 fade-in-delayed" style={{ animationDelay: '0.15s' }}>
         <div className="flex items-center gap-2 mb-4">
           <Brain size={20} color="#9B59B6" />
           <h3 style={{ margin: 0, fontSize: 16 }}>Maturidade do Deck</h3>
@@ -94,7 +94,7 @@ export default async function StatsPage() {
       </div>
 
       {/* SM-2 Indicadores */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 16 }}>
+      <div className="fade-in-delayed" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 16, animationDelay: '0.2s' }}>
         <div className="card" style={{ padding: 16 }}>
           <div className="flex items-center gap-2" style={{ marginBottom: 6 }}>
             <TrendingUp size={16} color="#58CC02" />
@@ -122,7 +122,7 @@ export default async function StatsPage() {
       </div>
 
       {/* Previsão 7 dias */}
-      <div className="card mb-4">
+      <div className="card mb-4 fade-in-delayed" style={{ animationDelay: '0.25s' }}>
         <div className="flex items-center gap-2 mb-4">
           <BarChart2 size={20} color="#1CB0F6" />
           <h3 style={{ margin: 0, fontSize: 16 }}>Revisões — Próximos 7 Dias</h3>
@@ -165,7 +165,7 @@ export default async function StatsPage() {
       </div>
 
       {/* Ranking por matéria */}
-      <div className="card">
+      <div className="card fade-in-delayed" style={{ animationDelay: '0.3s' }}>
         <div className="flex items-center gap-2 mb-4">
           <Target size={20} color="#FF9600" />
           <h3 style={{ margin: 0, fontSize: 16 }}>Por Matéria</h3>

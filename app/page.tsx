@@ -10,7 +10,7 @@ export default async function Home() {
   return (
     <div className="container" style={{ paddingBottom: 90 }}>
       {/* Header */}
-      <div className="flex justify-between items-center mb-8">
+      <div className="flex justify-between items-center mb-8 fade-in">
         <h1 style={{ color: "var(--color-primary)" }}>Duocards</h1>
         <div className="flex items-center gap-4">
           <NotificationBell />
@@ -21,22 +21,22 @@ export default async function Home() {
         </div>
       </div>
 
-      <h2 className="mb-4">Suas Matérias</h2>
+      <h2 className="mb-4 fade-in">Suas Matérias</h2>
 
       {subjects.length === 0 ? (
-        <div className="text-center mt-4 mb-8" style={{ color: "var(--color-text-light)" }}>
+        <div className="text-center mt-4 mb-8 fade-in-delayed" style={{ color: "var(--color-text-light)" }}>
           <BookOpen size={48} style={{ margin: '16px auto' }} />
           <p>Nenhuma matéria criada ainda.<br />Que tal começar agora?</p>
         </div>
       ) : (
         <div className="flex flex-col gap-4 mb-8">
-          {subjects.map(s => {
+          {subjects.map((s, idx) => {
             const dueCount = Number(s.due_count ?? 0);
             const totalCards = Number(s.total_cards ?? 0);
             const isDoneToday = totalCards > 0 && dueCount === 0;
 
             return (
-              <Link key={s.id} href={`/subject/${s.id}`} style={{ textDecoration: 'none' }}>
+              <Link key={s.id} href={`/subject/${s.id}`} style={{ textDecoration: 'none' }} className="fade-in-delayed" style={{ animationDelay: `${idx * 0.05 + 0.1}s` }}>
                 <div className="card card-interactive flex justify-between items-center" style={{ borderColor: s.color, borderWidth: 3 }}>
                   <div className="flex items-center gap-4">
                     <div style={{ backgroundColor: s.color, width: 48, height: 48, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
@@ -66,7 +66,7 @@ export default async function Home() {
         </div>
       )}
 
-      <Link href="/subject/new" className="btn btn-secondary w-full">
+      <Link href="/subject/new" className="btn btn-secondary w-full fade-in-delayed" style={{ animationDelay: '0.4s' }}>
         <Plus /> CRIAR NOVA MATÉRIA
       </Link>
     </div>

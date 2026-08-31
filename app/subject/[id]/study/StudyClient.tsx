@@ -57,6 +57,7 @@ export default function StudyClient({
   const [totalReviewed, setTotalReviewed] = useState(0);
   const [totalCorrect, setTotalCorrect] = useState(0);
   const [clozeInput, setClozeInput] = useState('');
+  const [animDir, setAnimDir] = useState<string>(''); // left, right, up, down
 
   // Web Audio sound effects
   const playSound = (type: 'correct' | 'wrong' | 'finish') => {
@@ -101,13 +102,41 @@ export default function StudyClient({
       setSaving(true);
       const secondsSpent = Math.floor((Date.now() - startTime) / 1000);
       playSound('finish');
+      
+      // Fire confetti
+      import('canvas-confetti').then((confetti) => {
+        const duration = 2500;
+        const end = Date.now() + duration;
+
+        (function frame() {
+          confetti.default({
+            particleCount: 5,
+            angle: 60,
+            spread: 55,
+            origin: { x: 0 },
+            colors: ['#58CC02', '#1CB0F6', '#FFC800']
+          });
+          confetti.default({
+            particleCount: 5,
+            angle: 120,
+            spread: 55,
+            origin: { x: 1 },
+            colors: ['#58CC02', '#1CB0F6', '#FFC800']
+          });
+
+          if (Date.now() < end) {
+            requestAnimationFrame(frame);
+          }
+        }());
+      });
+
       finishSession(subjectId, secondsSpent, totalReviewed, totalCorrect).then(() => {
-        router.push(`/subject/${subjectId}`);
+        setTimeout(() => router.push(`/subject/${subjectId}`), 2500); // Wait for confetti
       });
     }
     return (
-      <div className="container text-center flex flex-col justify-center items-center" style={{ minHeight: '80vh', gap: 24 }}>
-        <div style={{ fontSize: 64 }}>🎉</div>
+      <div className="container text-center flex flex-col justify-center items-center fade-in" style={{ minHeight: '80vh', gap: 24 }}>
+        <div style={{ fontSize: 64, animation: 'slideInScale 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275)' }}>🎉</div>
         <h2 style={{ color: 'var(--color-primary)' }}>Sessão Concluída!</h2>
         <p style={{ color: 'var(--color-text-light)' }}>{totalReviewed} cards revisados · {totalCorrect} acertos</p>
         <p>Salvando o seu progresso...</p>
@@ -136,7 +165,7 @@ export default function StudyClient({
 
     if (quality === 0) {
       playSound('wrong');
-      // "Again" — reinsert at end of current queue
+      setAnimDir('down'); // Again goes down
       const updatedCard: Card = {
         ...currentCard,
         ease_factor: Math.max(1.3, currentCard.ease_factor - 0.2),
@@ -146,15 +175,20 @@ export default function StudyClient({
       newQueue.push(updatedCard);
     } else {
       playSound('correct');
+      if (quality === 1) setAnimDir('left');
+      else if (quality === 2) setAnimDir('up');
+      else setAnimDir('right');
+      
       setTotalReviewed(t => t + 1);
       if (quality >= 2) setTotalCorrect(c => c + 1);
     }
 
-    setIsFlipped(false);
     setTimeout(() => {
+      setIsFlipped(false);
+      setAnimDir(''); // Reset animation
       setQueue(newQueue);
       setClozeInput('');
-    }, 150);
+    }, 300); // Match animation duration (0.3s)
   };
 
   const handleQuit = async () => {
@@ -199,7 +233,7 @@ export default function StudyClient({
 
       {/* Card Area */}
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
-        <div className={`flip-card ${isFlipped ? 'flipped' : ''}`} style={{ minHeight: 280 }}>
+        <div className={`flip-card ${isFlipped ? 'flipped' : ''} ${animDir ? `anim-out-${animDir}` : 'fade-in'}`} style={{ minHeight: 280 }}>
           <div className="flip-card-inner" style={{ minHeight: 280 }}>
 
             {/* Front */}
