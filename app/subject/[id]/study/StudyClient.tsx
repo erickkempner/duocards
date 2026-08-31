@@ -191,9 +191,10 @@ export default function StudyClient({
     }, 300); // Match animation duration (0.3s)
   };
 
-  const handleQuit = async () => {
+  const handleQuit = () => {
     const secondsSpent = Math.floor((Date.now() - startTime) / 1000);
-    await finishSession(subjectId, secondsSpent, totalReviewed, totalCorrect);
+    // Fire-and-forget to avoid blocking the UI
+    finishSession(subjectId, secondsSpent, totalReviewed, totalCorrect);
     router.push(`/subject/${subjectId}`);
   };
 
