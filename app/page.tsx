@@ -36,7 +36,7 @@ export default async function Home() {
             const isDoneToday = totalCards > 0 && dueCount === 0;
 
             return (
-              <Link key={s.id} href={`/subject/${s.id}`} style={{ textDecoration: 'none' }} className="fade-in-delayed" style={{ animationDelay: `${idx * 0.05 + 0.1}s` }}>
+              <Link key={s.id} href={`/subject/${s.id}`} className="fade-in-delayed" style={{ textDecoration: 'none', animationDelay: `${idx * 0.05 + 0.1}s` }}>
                 <div className="card card-interactive flex justify-between items-center" style={{ borderColor: s.color, borderWidth: 3 }}>
                   <div className="flex items-center gap-4">
                     <div style={{ backgroundColor: s.color, width: 48, height: 48, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
