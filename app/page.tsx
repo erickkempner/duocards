@@ -3,6 +3,8 @@ import Link from "next/link";
 import { Flame, Plus, CheckCircle2, BookOpen } from "lucide-react";
 import NotificationBell from "./components/NotificationBell";
 
+export const dynamic = 'force-dynamic';
+
 export default async function Home() {
   const { currentStreak, studiedToday } = await getStreakData();
   const subjects = await getSubjects();

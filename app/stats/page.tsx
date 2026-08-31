@@ -3,6 +3,8 @@ import Link from 'next/link';
 import { ArrowLeft, BarChart2, Brain, Calendar, Flame, Target, TrendingUp } from 'lucide-react';
 import Heatmap from './Heatmap';
 
+export const dynamic = 'force-dynamic';
+
 export default async function StatsPage() {
   const { overview, bySubject, forecast, heatmap, totalSeconds } = await getGlobalStats();
 
