@@ -56,11 +56,11 @@ export default async function StatsPage() {
         </div>
         <div className="card text-center" style={{ padding: '16px 8px' }}>
           <p style={{ fontSize: 30, fontWeight: 900, color: '#58CC02', margin: 0 }}>{newCards}</p>
-          <p style={{ fontSize: 12, color: 'var(--color-text-light)', fontWeight: 700, margin: 0 }}>Cards Novos</p>
+          <p style={{ fontSize: 12, color: 'var(--color-text-light)', fontWeight: 700, margin: 0 }}>Novos (Nunca vistos)</p>
         </div>
         <div className="card text-center" style={{ padding: '16px 8px' }}>
           <p style={{ fontSize: 30, fontWeight: 900, color: '#9B59B6', margin: 0 }}>{scheduled}</p>
-          <p style={{ fontSize: 12, color: 'var(--color-text-light)', fontWeight: 700, margin: 0 }}>Agendados</p>
+          <p style={{ fontSize: 12, color: 'var(--color-text-light)', fontWeight: 700, margin: 0 }}>Para o Futuro</p>
         </div>
       </div>
 
