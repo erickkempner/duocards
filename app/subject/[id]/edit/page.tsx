@@ -1,4 +1,4 @@
-import { getSubject } from '@/app/actions';
+import { getSubject, getFlashcards, getTopics } from '@/app/actions';
 import { redirect } from 'next/navigation';
 import EditSubjectClient from './EditSubjectClient';
 
@@ -9,5 +9,14 @@ export default async function EditSubjectPage({ params }: { params: Promise<{ id
 
   if (!subject) redirect('/');
 
-  return <EditSubjectClient subjectId={subjectId} initialName={subject.name} initialColor={subject.color} />;
+  const flashcards = await getFlashcards(subjectId);
+  const topics = await getTopics(subjectId);
+
+  return <EditSubjectClient 
+    subjectId={subjectId} 
+    initialName={subject.name} 
+    initialColor={subject.color} 
+    flashcards={flashcards}
+    topics={topics}
+  />;
 }

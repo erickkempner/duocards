@@ -1,6 +1,6 @@
-import { getSubjects, getStreakData } from "./actions";
+import { getSubjects, getStreakData, getAllDueCount } from "./actions";
 import Link from "next/link";
-import { Flame, Plus, CheckCircle2, BookOpen } from "lucide-react";
+import { Flame, Plus, CheckCircle2, BookOpen, Play } from "lucide-react";
 import NotificationBell from "./components/NotificationBell";
 
 export const dynamic = 'force-dynamic';
@@ -8,6 +8,7 @@ export const dynamic = 'force-dynamic';
 export default async function Home() {
   const { currentStreak, studiedToday } = await getStreakData();
   const subjects = await getSubjects();
+  const totalDue = await getAllDueCount();
 
   return (
     <div className="container" style={{ paddingBottom: 90 }}>
@@ -25,6 +26,13 @@ export default async function Home() {
           </div>
         </div>
       </div>
+
+      {/* Botão Estudar Tudo */}
+      {totalDue > 0 && (
+        <Link href="/study" className="btn btn-primary w-full fade-in mb-6" style={{ padding: 18, fontSize: 20, gap: 10 }}>
+          <Play size={24} /> ESTUDAR TUDO ({totalDue} cards)
+        </Link>
+      )}
 
       <h2 className="mb-4 fade-in">Suas Matérias</h2>
 

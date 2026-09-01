@@ -139,7 +139,7 @@ export default function StudyClient({
       });
       
       // Always route away after 2.5s confetti
-      setTimeout(() => router.push(`/subject/${subjectId}`), 2500);
+      setTimeout(() => router.push(subjectId === 0 ? '/' : `/subject/${subjectId}`), 2500);
     }
     return (
       <div className="container text-center flex flex-col justify-center items-center fade-in" style={{ minHeight: '80vh', gap: 24 }}>
@@ -210,7 +210,7 @@ export default function StudyClient({
         payload: [subjectId, secondsSpent, totalReviewed, totalCorrect]
       });
     });
-    router.push(`/subject/${subjectId}`);
+    router.push(subjectId === 0 ? '/' : `/subject/${subjectId}`);
   };
 
   const againLabel = getNextIntervalLabel(0, currentCard.interval, currentCard.ease_factor, currentCard.repetitions);

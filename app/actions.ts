@@ -90,6 +90,49 @@ export async function getSubjects() {
   return result.rows as any[];
 }
 
+export async function getAllDueCount() {
+  await ensureDB();
+  const today = new Date().toISOString().split('T')[0];
+  const result = await client.execute({
+    sql: `SELECT COUNT(*) as count FROM flashcards WHERE due_date <= ?`,
+    args: [today],
+  });
+  return Number((result.rows[0] as any)?.count ?? 0);
+}
+
+export async function getAllDailyQueue() {
+  await ensureDB();
+  const today = new Date().toISOString().split('T')[0];
+
+  const dueResult = await client.execute({
+    sql: `
+      SELECT f.*, s.color as subject_color, s.name as subject_name, 'due' as source
+      FROM flashcards f
+      JOIN subjects s ON s.id = f.subject_id
+      WHERE f.due_date <= ?
+      ORDER BY f.due_date ASC, f.id ASC
+    `,
+    args: [today],
+  });
+
+  const requeueResult = await client.execute({
+    sql: `
+      SELECT f.*, s.color as subject_color, s.name as subject_name, 'requeue' as source, sq.order_index
+      FROM study_queue sq
+      JOIN flashcards f ON f.id = sq.flashcard_id
+      JOIN subjects s ON s.id = f.subject_id
+      WHERE sq.session_date = ?
+      ORDER BY sq.order_index ASC
+    `,
+    args: [today],
+  });
+
+  const dueIds = new Set(dueResult.rows.map((r: any) => r.id));
+  const requeueRows = requeueResult.rows.filter((r: any) => !dueIds.has(r.id));
+
+  return [...dueResult.rows, ...requeueRows] as any[];
+}
+
 export async function createSubject(name: string, color: string) {
   await ensureDB();
   await client.execute({ sql: 'INSERT INTO subjects (name, color) VALUES (?, ?)', args: [name, color] });

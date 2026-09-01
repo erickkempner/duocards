@@ -1,55 +1,96 @@
 'use client';
 
 import { useState } from 'react';
-import { editSubject, deleteSubject } from '@/app/actions';
+import { editSubject, deleteSubject, editFlashcard, deleteFlashcard } from '@/app/actions';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { ArrowLeft, Trash2 } from 'lucide-react';
+import { ArrowLeft, Trash2, Save, X, Edit, Tag } from 'lucide-react';
 
 const COLORS = [
-  '#58CC02', // Green
-  '#1CB0F6', // Blue
-  '#FF4B4B', // Red
-  '#FFC800', // Yellow
-  '#CE82FF', // Purple
-  '#FF9600', // Orange
-  '#00C9B1', // Teal/Cyan
-  '#FF77A8', // Pink
-  '#2B70C9', // Dark Blue
-  '#898989', // Gray
-  '#8B4513', // Brown
+  '#58CC02', '#1CB0F6', '#FF4B4B', '#FFC800', '#CE82FF',
+  '#FF9600', '#00C9B1', '#FF77A8', '#2B70C9', '#898989', '#8B4513',
 ];
 
+type Topic = { id: number; name: string; subject_id: number; total_cards: number; due_count: number };
+type Card = { id: number; front_text: string; back_answer: string; topic_id: number | null; topic_name: string | null; card_type: string };
+
 export default function EditSubjectClient({ 
-  subjectId, 
-  initialName, 
-  initialColor 
+  subjectId, initialName, initialColor, flashcards, topics
 }: {
   subjectId: number;
   initialName: string;
   initialColor: string;
+  flashcards: Card[];
+  topics: Topic[];
 }) {
   const [name, setName] = useState(initialName);
   const [color, setColor] = useState(initialColor);
   const [loading, setLoading] = useState(false);
   const router = useRouter();
 
+  // Flashcard editing state
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [editFront, setEditFront] = useState('');
+  const [editBack, setEditBack] = useState('');
+  const [editTopicId, setEditTopicId] = useState<number | null>(null);
+  const [cardLoading, setCardLoading] = useState(false);
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) return;
-    
     setLoading(true);
     await editSubject(subjectId, name.trim(), color);
     router.push(`/subject/${subjectId}`);
   };
 
   const handleDelete = async () => {
-    if (confirm('Tem certeza que deseja apagar esta matéria? Todos os cards nela também serão apagados para sempre.')) {
+    if (confirm('Tem certeza que deseja apagar esta matéria? Todos os cards serão apagados para sempre.')) {
       setLoading(true);
       await deleteSubject(subjectId);
       router.push('/');
     }
   };
+
+  // Flashcard helpers
+  const startEdit = (card: Card) => {
+    setEditingId(card.id);
+    setEditFront(card.front_text || '');
+    setEditBack(card.back_answer || '');
+    setEditTopicId(card.topic_id);
+  };
+
+  const handleCardSave = async (id: number) => {
+    setCardLoading(true);
+    await editFlashcard(id, editFront, editBack, editTopicId);
+    setEditingId(null);
+    setCardLoading(false);
+    router.refresh();
+  };
+
+  const handleCardDelete = async (id: number) => {
+    if (confirm('Apagar este flashcard permanentemente?')) {
+      await deleteFlashcard(id);
+      router.refresh();
+    }
+  };
+
+  // Group cards by topic
+  const grouped: { topic: string | null; cards: Card[] }[] = [];
+  const noTopic: Card[] = [];
+  const topicMap = new Map<number, Card[]>();
+  for (const card of flashcards) {
+    if (card.topic_id) {
+      if (!topicMap.has(card.topic_id)) topicMap.set(card.topic_id, []);
+      topicMap.get(card.topic_id)!.push(card);
+    } else {
+      noTopic.push(card);
+    }
+  }
+  if (noTopic.length > 0) grouped.push({ topic: null, cards: noTopic });
+  for (const t of topics) {
+    const cards = topicMap.get(t.id) || [];
+    if (cards.length > 0) grouped.push({ topic: t.name, cards });
+  }
 
   return (
     <div className="container" style={{ paddingBottom: 90 }}>
@@ -57,6 +98,7 @@ export default function EditSubjectClient({
         <ArrowLeft size={20} /> Voltar
       </Link>
       
+      {/* Editar Matéria */}
       <div className="flex justify-between items-center mb-6">
         <h1 style={{ margin: 0 }}>Editar Matéria</h1>
         <button type="button" onClick={handleDelete} className="btn btn-outline" style={{ color: 'var(--color-danger)', borderColor: 'var(--color-danger)', padding: '8px 12px' }}>
@@ -66,44 +108,97 @@ export default function EditSubjectClient({
       
       <form onSubmit={handleSave} className="flex flex-col gap-6">
         <div>
-          <label className="mb-2 block" style={{ fontWeight: 700, color: 'var(--color-text)' }}>Nome da Matéria</label>
+          <label className="mb-2 block" style={{ fontWeight: 700 }}>Nome da Matéria</label>
           <input 
-            type="text" 
+            type="text" value={name} onChange={e => setName(e.target.value)}
+            maxLength={30} required className="input-field"
             placeholder="Ex: Inglês, Biologia..." 
-            value={name} 
-            onChange={e => setName(e.target.value)}
-            maxLength={30}
-            required
-            className="input-field"
           />
         </div>
-        
         <div>
-          <label className="mb-2 block" style={{ fontWeight: 700, color: 'var(--color-text)' }}>Cor</label>
+          <label className="mb-2 block" style={{ fontWeight: 700 }}>Cor</label>
           <div className="flex gap-4" style={{ flexWrap: 'wrap' }}>
             {COLORS.map(c => (
-              <button
-                key={c}
-                type="button"
-                onClick={() => setColor(c)}
-                style={{
-                  backgroundColor: c,
-                  width: 48,
-                  height: 48,
-                  borderRadius: '50%',
-                  border: color === c ? '4px solid var(--color-text)' : '2px solid transparent',
-                  cursor: 'pointer',
-                  boxShadow: '0 4px 0 rgba(0,0,0,0.1)'
-                }}
-              />
+              <button key={c} type="button" onClick={() => setColor(c)} style={{
+                backgroundColor: c, width: 44, height: 44, borderRadius: '50%',
+                border: color === c ? '4px solid var(--color-text)' : '2px solid transparent',
+                cursor: 'pointer', boxShadow: '0 4px 0 rgba(0,0,0,0.1)'
+              }} />
             ))}
           </div>
         </div>
-        
-        <button type="submit" className="btn btn-primary mt-4" disabled={loading || !name.trim()}>
+        <button type="submit" className="btn btn-primary" disabled={loading || !name.trim()}>
           {loading ? 'SALVANDO...' : 'SALVAR ALTERAÇÕES'}
         </button>
       </form>
+
+      {/* Flashcards */}
+      {flashcards.length > 0 && (
+        <div style={{ marginTop: 48 }}>
+          <h2 className="mb-4" style={{ fontSize: 20 }}>Flashcards ({flashcards.length})</h2>
+
+          {grouped.map((group, gi) => (
+            <div key={gi} style={{ marginBottom: 28 }}>
+              <div className="flex items-center gap-2 mb-3">
+                <Tag size={14} color="var(--color-text-light)" />
+                <span style={{ fontSize: 13, color: 'var(--color-text-light)', textTransform: 'uppercase', letterSpacing: 1, fontWeight: 700 }}>
+                  {group.topic || 'Sem Submatéria'}
+                </span>
+              </div>
+              <div className="flex flex-col gap-3">
+                {group.cards.map(card => (
+                  <div key={card.id} className="card" style={{ padding: '14px 18px' }}>
+                    {editingId === card.id ? (
+                      <div className="flex flex-col gap-3">
+                        <div>
+                          <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--color-text-light)', display: 'block', marginBottom: 4 }}>Frente</label>
+                          <input className="input-field" value={editFront} onChange={e => setEditFront(e.target.value)} placeholder="Pergunta..." />
+                        </div>
+                        <div>
+                          <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--color-text-light)', display: 'block', marginBottom: 4 }}>Verso</label>
+                          <textarea className="input-field" value={editBack} onChange={e => setEditBack(e.target.value)} rows={2} placeholder="Resposta..." />
+                        </div>
+                        {topics.length > 0 && (
+                          <div>
+                            <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--color-text-light)', display: 'block', marginBottom: 4 }}>Submatéria</label>
+                            <select className="input-field" value={editTopicId || ''} onChange={e => setEditTopicId(e.target.value ? parseInt(e.target.value) : null)} style={{ width: '100%' }}>
+                              <option value="">Nenhuma (Geral)</option>
+                              {topics.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
+                            </select>
+                          </div>
+                        )}
+                        <div className="flex gap-2">
+                          <button onClick={() => handleCardSave(card.id)} className="btn btn-primary" style={{ flex: 1, padding: '10px 16px', fontSize: 14 }} disabled={cardLoading}>
+                            <Save size={16} /> {cardLoading ? 'Salvando...' : 'Salvar'}
+                          </button>
+                          <button onClick={() => setEditingId(null)} className="btn btn-outline" style={{ padding: '10px 16px' }}>
+                            <X size={16} />
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="flex justify-between items-start">
+                        <div style={{ flex: 1, marginRight: 12 }}>
+                          <p style={{ margin: 0, fontSize: 13, color: 'var(--color-text-light)', fontWeight: 600 }}>{card.front_text || '(imagem)'}</p>
+                          <p style={{ margin: '4px 0 0', fontSize: 15, fontWeight: 800 }}>{card.back_answer}</p>
+                        </div>
+                        <div className="flex gap-2">
+                          <button onClick={() => startEdit(card)} className="btn btn-outline" style={{ padding: 7 }}>
+                            <Edit size={15} />
+                          </button>
+                          <button onClick={() => handleCardDelete(card.id)} className="btn btn-outline" style={{ padding: 7, color: 'var(--color-danger)', borderColor: 'var(--color-danger)' }}>
+                            <Trash2 size={15} />
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
