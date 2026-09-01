@@ -96,6 +96,19 @@ export async function createSubject(name: string, color: string) {
   revalidatePath('/');
 }
 
+export async function editSubject(id: number, name: string, color: string) {
+  await ensureDB();
+  await client.execute({ sql: 'UPDATE subjects SET name = ?, color = ? WHERE id = ?', args: [name, color, id] });
+  revalidatePath('/');
+  revalidatePath(`/subject/${id}`);
+}
+
+export async function deleteSubject(id: number) {
+  await ensureDB();
+  await client.execute({ sql: 'DELETE FROM subjects WHERE id = ?', args: [id] });
+  revalidatePath('/');
+}
+
 export async function getSubject(id: number) {
   await ensureDB();
   const result = await client.execute({ sql: 'SELECT * FROM subjects WHERE id = ?', args: [id] });

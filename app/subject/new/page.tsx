@@ -13,6 +13,11 @@ const COLORS = [
   '#FFC800', // Yellow
   '#CE82FF', // Purple
   '#FF9600', // Orange
+  '#00C9B1', // Teal/Cyan
+  '#FF77A8', // Pink
+  '#2B70C9', // Dark Blue
+  '#898989', // Gray
+  '#8B4513', // Brown
 ];
 
 export default function NewSubject() {
@@ -54,7 +59,7 @@ export default function NewSubject() {
         
         <div>
           <label className="mb-2 block" style={{ fontWeight: 700, color: 'var(--color-text)' }}>Cor</label>
-          <div className="flex gap-4">
+          <div className="flex gap-4" style={{ flexWrap: 'wrap' }}>
             {COLORS.map(c => (
               <button
                 key={c}

@@ -1,6 +1,6 @@
 import { getSubject, getDailyQueue, getSubjectStats, getTopics } from '@/app/actions';
 import Link from 'next/link';
-import { ArrowLeft, Play, Plus, BookOpen, CalendarCheck, Sparkles } from 'lucide-react';
+import { ArrowLeft, Play, Plus, BookOpen, CalendarCheck, Sparkles, Edit } from 'lucide-react';
 import { redirect } from 'next/navigation';
 
 export default async function SubjectPage({ params }: { params: Promise<{ id: string }> }) {
@@ -22,7 +22,13 @@ export default async function SubjectPage({ params }: { params: Promise<{ id: st
         <ArrowLeft size={20} /> Voltar
       </Link>
 
-      <div className="flex flex-col items-center mb-8 text-center fade-in-delayed" style={{ animationDelay: '0.05s' }}>
+      <div className="flex flex-col items-center mb-8 text-center fade-in-delayed" style={{ animationDelay: '0.05s', position: 'relative' }}>
+        <Link href={`/subject/${subjectId}/edit`} style={{ position: 'absolute', right: 0, top: 0, color: 'var(--color-text-light)' }}>
+          <div className="btn btn-outline" style={{ padding: 8 }}>
+            <Edit size={20} />
+          </div>
+        </Link>
+
         <div style={{ backgroundColor: subject.color, width: 80, height: 80, borderRadius: '50%', marginBottom: 16, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <BookOpen color="white" size={36} />
         </div>
