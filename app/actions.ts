@@ -109,6 +109,41 @@ export async function deleteSubject(id: number) {
   revalidatePath('/');
 }
 
+export async function getFlashcards(subjectId: number) {
+  await ensureDB();
+  const result = await client.execute({
+    sql: `SELECT f.*, t.name as topic_name 
+          FROM flashcards f 
+          LEFT JOIN topics t ON f.topic_id = t.id 
+          WHERE f.subject_id = ? 
+          ORDER BY t.name ASC, f.id ASC`,
+    args: [subjectId]
+  });
+  return result.rows as any[];
+}
+
+export async function editFlashcard(id: number, frontText: string, backAnswer: string, topicId: number | null) {
+  await ensureDB();
+  await client.execute({
+    sql: 'UPDATE flashcards SET front_text = ?, back_answer = ?, topic_id = ? WHERE id = ?',
+    args: [frontText, backAnswer, topicId, id]
+  });
+  // Get subject_id for revalidation
+  const card = await client.execute({ sql: 'SELECT subject_id FROM flashcards WHERE id = ?', args: [id] });
+  if (card.rows[0]) {
+    revalidatePath(`/subject/${(card.rows[0] as any).subject_id}`);
+  }
+}
+
+export async function deleteFlashcard(id: number) {
+  await ensureDB();
+  const card = await client.execute({ sql: 'SELECT subject_id FROM flashcards WHERE id = ?', args: [id] });
+  await client.execute({ sql: 'DELETE FROM flashcards WHERE id = ?', args: [id] });
+  if (card.rows[0]) {
+    revalidatePath(`/subject/${(card.rows[0] as any).subject_id}`);
+  }
+}
+
 export async function getSubject(id: number) {
   await ensureDB();
   const result = await client.execute({ sql: 'SELECT * FROM subjects WHERE id = ?', args: [id] });
@@ -459,9 +494,26 @@ export async function getGlobalStats() {
     args: [today],
   });
 
-  // Total de tempo estudado
-  const statsRow = await client.execute('SELECT total_study_seconds FROM user_stats WHERE id = 1');
+  // Total de tempo estudado + streak
+  const statsRow = await client.execute('SELECT * FROM user_stats WHERE id = 1');
   const totalSeconds = Number((statsRow.rows[0] as any)?.total_study_seconds ?? 0);
+  const currentStreak = Number((statsRow.rows[0] as any)?.current_streak ?? 0);
+  const bestStreak = Number((statsRow.rows[0] as any)?.best_streak ?? 0);
+
+  // Totais históricos de revisões e acurácia
+  const reviewHistory = await client.execute({
+    sql: `
+      SELECT 
+        COALESCE(SUM(cards_reviewed), 0) as total_reviews,
+        COALESCE(SUM(cards_correct), 0) as total_correct,
+        COUNT(*) as days_studied
+      FROM daily_reviews
+    `,
+  });
+  const totalReviews = Number((reviewHistory.rows[0] as any)?.total_reviews ?? 0);
+  const totalCorrect = Number((reviewHistory.rows[0] as any)?.total_correct ?? 0);
+  const daysStudied = Number((reviewHistory.rows[0] as any)?.days_studied ?? 0);
+  const accuracyRate = totalReviews > 0 ? Math.round((totalCorrect / totalReviews) * 100) : 0;
 
   return {
     overview: overview.rows[0] as any,
@@ -469,5 +521,10 @@ export async function getGlobalStats() {
     forecast: forecast.rows as any[],
     heatmap: heatmap.rows as any[],
     totalSeconds,
+    currentStreak,
+    bestStreak,
+    totalReviews,
+    accuracyRate,
+    daysStudied,
   };
 }

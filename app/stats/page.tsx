@@ -1,12 +1,12 @@
 import { getGlobalStats } from '@/app/actions';
 import Link from 'next/link';
-import { ArrowLeft, BarChart2, Brain, Calendar, Flame, Target, TrendingUp } from 'lucide-react';
+import { ArrowLeft, BarChart2, Brain, Calendar, Flame, Target, TrendingUp, Award, Zap, CheckCircle2, Clock } from 'lucide-react';
 import Heatmap from './Heatmap';
 
 export const dynamic = 'force-dynamic';
 
 export default async function StatsPage() {
-  const { overview, bySubject, forecast, heatmap, totalSeconds } = await getGlobalStats();
+  const { overview, bySubject, forecast, heatmap, totalSeconds, currentStreak, bestStreak, totalReviews, accuracyRate, daysStudied } = await getGlobalStats();
 
   const totalMinutes = Math.floor(totalSeconds / 60);
   const hours = Math.floor(totalMinutes / 60);
@@ -19,6 +19,7 @@ export default async function StatsPage() {
   const scheduled = Number(overview?.scheduled ?? 0);
   const mature = Number(overview?.mature ?? 0);
   const avgEase = Number(overview?.avg_ease ?? 2.5);
+  const avgInterval = Number(overview?.avg_interval ?? 0);
 
   const easeHealth = Math.round(Math.max(0, Math.min(100, ((avgEase - 1.3) / (2.6 - 1.3)) * 100)));
 
@@ -37,34 +38,72 @@ export default async function StatsPage() {
         <h1 style={{ margin: 0 }}>Estatísticas</h1>
       </div>
 
-      {/* Tempo total */}
-      <div className="card mb-4 fade-in-delayed" style={{ background: 'linear-gradient(135deg, #58CC02 0%, #3fa801 100%)', border: 'none', animationDelay: '0.05s' }}>
-        <div className="flex items-center gap-4">
-          <Flame size={40} fill="white" color="white" />
-          <div>
-            <p style={{ margin: 0, color: 'rgba(255,255,255,0.8)', fontSize: 13, fontWeight: 700 }}>TEMPO TOTAL ESTUDADO</p>
-            <h2 style={{ margin: 0, color: 'white', fontSize: 34 }}>{timeString}</h2>
+      {/* Streak + Tempo */}
+      <div className="fade-in-delayed" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 16, animationDelay: '0.05s' }}>
+        <div className="card" style={{ background: 'linear-gradient(135deg, #FF9600 0%, #E08500 100%)', border: 'none', padding: '20px 16px' }}>
+          <div className="flex items-center gap-3">
+            <Flame size={32} fill="white" color="white" />
+            <div>
+              <p style={{ margin: 0, color: 'rgba(255,255,255,0.8)', fontSize: 11, fontWeight: 700 }}>SEQUÊNCIA ATUAL</p>
+              <h2 style={{ margin: 0, color: 'white', fontSize: 28 }}>{currentStreak} {currentStreak === 1 ? 'dia' : 'dias'}</h2>
+            </div>
           </div>
+          {bestStreak > 0 && (
+            <p style={{ margin: '8px 0 0', color: 'rgba(255,255,255,0.7)', fontSize: 11, fontWeight: 700 }}>
+              🏆 Recorde: {bestStreak} dias
+            </p>
+          )}
+        </div>
+
+        <div className="card" style={{ background: 'linear-gradient(135deg, #58CC02 0%, #3fa801 100%)', border: 'none', padding: '20px 16px' }}>
+          <div className="flex items-center gap-3">
+            <Clock size={32} color="white" />
+            <div>
+              <p style={{ margin: 0, color: 'rgba(255,255,255,0.8)', fontSize: 11, fontWeight: 700 }}>TEMPO TOTAL</p>
+              <h2 style={{ margin: 0, color: 'white', fontSize: 28 }}>{timeString}</h2>
+            </div>
+          </div>
+          {daysStudied > 0 && (
+            <p style={{ margin: '8px 0 0', color: 'rgba(255,255,255,0.7)', fontSize: 11, fontWeight: 700 }}>
+              📅 {daysStudied} dias estudados
+            </p>
+          )}
+        </div>
+      </div>
+
+      {/* Quick stats row */}
+      <div className="fade-in-delayed" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 12, marginBottom: 16, animationDelay: '0.1s' }}>
+        <div className="card text-center" style={{ padding: '14px 8px' }}>
+          <p style={{ fontSize: 26, fontWeight: 900, color: '#1CB0F6', margin: 0 }}>{totalReviews}</p>
+          <p style={{ fontSize: 11, color: 'var(--color-text-light)', fontWeight: 700, margin: 0 }}>Revisões Feitas</p>
+        </div>
+        <div className="card text-center" style={{ padding: '14px 8px' }}>
+          <p style={{ fontSize: 26, fontWeight: 900, color: accuracyRate >= 80 ? '#58CC02' : accuracyRate >= 50 ? '#FF9600' : '#FF4B4B', margin: 0 }}>{accuracyRate}%</p>
+          <p style={{ fontSize: 11, color: 'var(--color-text-light)', fontWeight: 700, margin: 0 }}>Taxa de Acerto</p>
+        </div>
+        <div className="card text-center" style={{ padding: '14px 8px' }}>
+          <p style={{ fontSize: 26, fontWeight: 900, color: '#9B59B6', margin: 0 }}>{Math.round(avgInterval)}d</p>
+          <p style={{ fontSize: 11, color: 'var(--color-text-light)', fontWeight: 700, margin: 0 }}>Intervalo Médio</p>
         </div>
       </div>
 
       {/* Overview Grid */}
-      <div className="fade-in-delayed" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 16, animationDelay: '0.1s' }}>
-        <div className="card text-center" style={{ padding: '16px 8px' }}>
-          <p style={{ fontSize: 30, fontWeight: 900, color: '#1CB0F6', margin: 0 }}>{total}</p>
-          <p style={{ fontSize: 12, color: 'var(--color-text-light)', fontWeight: 700, margin: 0 }}>Total de Cards</p>
+      <div className="fade-in-delayed" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 16, animationDelay: '0.12s' }}>
+        <div className="card text-center" style={{ padding: '14px 8px' }}>
+          <p style={{ fontSize: 28, fontWeight: 900, color: '#1CB0F6', margin: 0 }}>{total}</p>
+          <p style={{ fontSize: 11, color: 'var(--color-text-light)', fontWeight: 700, margin: 0 }}>Total de Cards</p>
         </div>
-        <div className="card text-center" style={{ padding: '16px 8px' }}>
-          <p style={{ fontSize: 30, fontWeight: 900, color: '#FF9600', margin: 0 }}>{dueToday}</p>
-          <p style={{ fontSize: 12, color: 'var(--color-text-light)', fontWeight: 700, margin: 0 }}>Para Revisar Hoje</p>
+        <div className="card text-center" style={{ padding: '14px 8px' }}>
+          <p style={{ fontSize: 28, fontWeight: 900, color: '#FF9600', margin: 0 }}>{dueToday}</p>
+          <p style={{ fontSize: 11, color: 'var(--color-text-light)', fontWeight: 700, margin: 0 }}>Para Revisar Hoje</p>
         </div>
-        <div className="card text-center" style={{ padding: '16px 8px' }}>
-          <p style={{ fontSize: 30, fontWeight: 900, color: '#58CC02', margin: 0 }}>{newCards}</p>
-          <p style={{ fontSize: 12, color: 'var(--color-text-light)', fontWeight: 700, margin: 0 }}>Novos (Nunca vistos)</p>
+        <div className="card text-center" style={{ padding: '14px 8px' }}>
+          <p style={{ fontSize: 28, fontWeight: 900, color: '#58CC02', margin: 0 }}>{newCards}</p>
+          <p style={{ fontSize: 11, color: 'var(--color-text-light)', fontWeight: 700, margin: 0 }}>Novos (Nunca vistos)</p>
         </div>
-        <div className="card text-center" style={{ padding: '16px 8px' }}>
-          <p style={{ fontSize: 30, fontWeight: 900, color: '#9B59B6', margin: 0 }}>{scheduled}</p>
-          <p style={{ fontSize: 12, color: 'var(--color-text-light)', fontWeight: 700, margin: 0 }}>Para o Futuro</p>
+        <div className="card text-center" style={{ padding: '14px 8px' }}>
+          <p style={{ fontSize: 28, fontWeight: 900, color: '#9B59B6', margin: 0 }}>{scheduled}</p>
+          <p style={{ fontSize: 11, color: 'var(--color-text-light)', fontWeight: 700, margin: 0 }}>Para o Futuro</p>
         </div>
       </div>
 

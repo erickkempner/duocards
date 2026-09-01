@@ -75,6 +75,9 @@ export default async function SubjectPage({ params }: { params: Promise<{ id: st
         <Link href={`/subject/${subjectId}/new-card`} className="btn btn-outline w-full" style={{ padding: 14, fontSize: 16 }}>
           <Plus size={20} /> ADICIONAR FLASHCARD
         </Link>
+        <Link href={`/subject/${subjectId}/cards`} className="btn btn-outline w-full" style={{ padding: 14, fontSize: 16, color: 'var(--color-text-light)' }}>
+          <Edit size={18} /> GERENCIAR FLASHCARDS
+        </Link>
       </div>
 
       {/* Tópicos / Submatérias */}
@@ -83,7 +86,7 @@ export default async function SubjectPage({ params }: { params: Promise<{ id: st
           <h2 style={{ fontSize: 20, margin: 0 }}>Submatérias</h2>
         </div>
         
-        <div className="flex flex-col gap-3 mb-6">
+        <div className="flex flex-col gap-3 mb-10">
           {topics.map(topic => {
             const topicPending = topic.due_count;
             return (
