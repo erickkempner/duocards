@@ -86,7 +86,7 @@ export default async function SubjectPage({ params }: { params: Promise<{ id: st
           <h2 style={{ fontSize: 20, margin: 0 }}>Submatérias</h2>
         </div>
         
-        <div className="flex flex-col gap-3 mb-10">
+        <div className="flex flex-col gap-3" style={{ marginBottom: 40 }}>
           {topics.map(topic => {
             const topicPending = topic.due_count;
             return (
