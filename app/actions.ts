@@ -199,6 +199,20 @@ export async function createTopic(subjectId: number, name: string) {
   revalidatePath(`/subject/${subjectId}`);
 }
 
+export async function editTopic(id: number, name: string) {
+  await ensureDB();
+  const topic = await client.execute({ sql: 'SELECT subject_id FROM topics WHERE id = ?', args: [id] });
+  await client.execute({ sql: 'UPDATE topics SET name = ? WHERE id = ?', args: [name, id] });
+  if (topic.rows[0]) revalidatePath(`/subject/${(topic.rows[0] as any).subject_id}`);
+}
+
+export async function deleteTopic(id: number) {
+  await ensureDB();
+  const topic = await client.execute({ sql: 'SELECT subject_id FROM topics WHERE id = ?', args: [id] });
+  await client.execute({ sql: 'DELETE FROM topics WHERE id = ?', args: [id] });
+  if (topic.rows[0]) revalidatePath(`/subject/${(topic.rows[0] as any).subject_id}`);
+}
+
 export async function getTopics(subjectId: number) {
   await ensureDB();
   const today = new Date().toISOString().split('T')[0];
