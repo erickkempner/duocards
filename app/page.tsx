@@ -27,11 +27,15 @@ export default async function Home() {
         </div>
       </div>
 
-      {/* Botão Estudar Tudo */}
+      {/* Hero: Estudar Tudo */}
       {totalDue > 0 && (
-        <Link href="/study" className="btn btn-primary w-full fade-in mb-6" style={{ padding: 18, fontSize: 20, gap: 10 }}>
-          <Play size={24} /> ESTUDAR TUDO ({totalDue} cards)
-        </Link>
+        <div className="card fade-in mb-8" style={{ background: 'var(--color-primary)', borderColor: 'var(--color-primary-shadow)', borderWidth: 3, display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', color: 'white' }}>
+          <h2 style={{ color: 'white', marginBottom: 8, fontSize: 24 }}>Revisão Diária</h2>
+          <p style={{ marginBottom: 20, opacity: 0.9, fontWeight: 600 }}>Você tem {totalDue} flashcards para revisar hoje.</p>
+          <Link href="/study" className="btn" style={{ backgroundColor: 'white', color: 'var(--color-primary)', boxShadow: '0 4px 0 #E5E5E5', width: '100%', padding: 16, fontSize: 18, gap: 10 }}>
+            <Play size={24} fill="currentColor" /> COMEÇAR AGORA
+          </Link>
+        </div>
       )}
 
       <h2 className="mb-4 fade-in">Suas Matérias</h2>
