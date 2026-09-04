@@ -289,7 +289,8 @@ export async function createMultipleChoiceFlashcard(
   correctAnswer: string,
   wrongOptions: string[],
   imageBase64: string,
-  topicId: number | null = null
+  topicId: number | null = null,
+  explanation: string = ''
 ) {
   await ensureDB();
   const today = new Date().toISOString().split('T')[0];
@@ -304,8 +305,8 @@ export async function createMultipleChoiceFlashcard(
   const optionsJson = JSON.stringify(allOptions);
 
   await client.execute({
-    sql: 'INSERT INTO flashcards (subject_id, topic_id, front_text, front_image, back_answer, options, due_date, interval, ease_factor, repetitions, card_type) VALUES (?, ?, ?, ?, ?, ?, ?, 0, 2.5, 0, ?)',
-    args: [subjectId, topicId, question, imageBase64, correctAnswer, optionsJson, today, 'multiple_choice'],
+    sql: 'INSERT INTO flashcards (subject_id, topic_id, front_text, front_image, back_answer, options, explanation, due_date, interval, ease_factor, repetitions, card_type) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 2.5, 0, ?)',
+    args: [subjectId, topicId, question, imageBase64, correctAnswer, optionsJson, explanation.trim() || null, today, 'multiple_choice'],
   });
   revalidatePath(`/subject/${subjectId}`);
   revalidatePath('/');

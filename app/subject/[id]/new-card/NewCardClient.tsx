@@ -33,6 +33,7 @@ export default function NewCardClient({
   const [quizQuestion, setQuizQuestion] = useState('');
   const [quizCorrect, setQuizCorrect] = useState('');
   const [quizWrong, setQuizWrong] = useState(['', '', '']);
+  const [quizExplanation, setQuizExplanation] = useState('');
 
   // Shared State
   const [imageFile, setImageFile] = useState<File | null>(null);
@@ -88,7 +89,7 @@ export default function NewCardClient({
         await createClozeFlashcards(subjectId, clozeText.trim(), imagePreview, topicId);
       } else if (mode === 'quiz') {
         const wrongFiltered = quizWrong.filter(w => w.trim()).map(w => w.trim());
-        await createMultipleChoiceFlashcard(subjectId, quizQuestion.trim(), quizCorrect.trim(), wrongFiltered, imagePreview, topicId);
+        await createMultipleChoiceFlashcard(subjectId, quizQuestion.trim(), quizCorrect.trim(), wrongFiltered, imagePreview, topicId, quizExplanation.trim());
       }
       router.push(`/subject/${subjectId}`);
     } catch (err: any) {
@@ -269,6 +270,21 @@ export default function NewCardClient({
                   </button>
                 )}
               </div>
+            </div>
+
+            <div className="card">
+              <h3 className="mb-2">💡 Explicação (Opcional)</h3>
+              <p style={{ color: 'var(--color-text-light)', fontSize: 13, marginBottom: 12 }}>
+                Por que essa é a resposta certa? Aparece após responder.
+              </p>
+              <textarea
+                placeholder="Ex: A capital do Brasil mudou do RJ para Brasília em 1960..."
+                value={quizExplanation}
+                onChange={e => setQuizExplanation(e.target.value)}
+                rows={3}
+                className="input-field"
+                style={{ resize: 'vertical' }}
+              />
             </div>
           </>
         )}
