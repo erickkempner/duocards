@@ -338,31 +338,19 @@ export default function StudyClient({
                   })}
                 </div>
 
-                {selectedOption && (
+                {selectedOption && currentCard.explanation && (
                   <div style={{
                     marginTop: 16, padding: 12, borderRadius: 12, width: '100%',
                     background: isCorrect ? '#EBF8E1' : '#FFEEEE',
                     border: `2px solid ${isCorrect ? '#58CC02' : '#FF4B4B'}`,
-                    textAlign: 'center',
+                    textAlign: 'left',
                   }}>
-                    <p style={{ margin: 0, fontWeight: 800, color: isCorrect ? '#58A700' : '#EA2B2B', fontSize: 15 }}>
-                      {isCorrect ? '🎉 CORRETO!' : '❌ ERRADO!'}
+                    <p style={{ margin: 0, fontSize: 12, fontWeight: 800, textTransform: 'uppercase', color: isCorrect ? '#58A700' : '#EA2B2B', opacity: 0.8, marginBottom: 4 }}>
+                      💡 Explicação
                     </p>
-                    {!isCorrect && (
-                      <p style={{ margin: '4px 0 0', fontSize: 13, color: '#EA2B2B', opacity: 0.85 }}>
-                        Resposta correta: <strong>{correctAnswer}</strong>
-                      </p>
-                    )}
-                    {currentCard.explanation && (
-                      <div style={{ marginTop: 12, paddingTop: 12, borderTop: `1px solid ${isCorrect ? '#58A70040' : '#EA2B2B40'}`, textAlign: 'left' }}>
-                        <p style={{ margin: 0, fontSize: 12, fontWeight: 800, textTransform: 'uppercase', color: isCorrect ? '#58A700' : '#EA2B2B', opacity: 0.8, marginBottom: 4 }}>
-                          💡 Explicação
-                        </p>
-                        <p style={{ margin: 0, fontSize: 14, color: isCorrect ? '#2B5900' : '#7A0000', lineHeight: 1.5, whiteSpace: 'pre-wrap' }}>
-                          {currentCard.explanation}
-                        </p>
-                      </div>
-                    )}
+                    <p style={{ margin: 0, fontSize: 14, color: isCorrect ? '#2B5900' : '#7A0000', lineHeight: 1.5, whiteSpace: 'pre-wrap' }}>
+                      {currentCard.explanation}
+                    </p>
                   </div>
                 )}
               </div>
