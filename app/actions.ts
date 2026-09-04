@@ -283,6 +283,34 @@ export async function createClozeFlashcards(subjectId: number, text: string, ima
   revalidatePath('/');
 }
 
+export async function createMultipleChoiceFlashcard(
+  subjectId: number,
+  question: string,
+  correctAnswer: string,
+  wrongOptions: string[],
+  imageBase64: string,
+  topicId: number | null = null
+) {
+  await ensureDB();
+  const today = new Date().toISOString().split('T')[0];
+  
+  // Shuffle all options
+  const allOptions = [correctAnswer, ...wrongOptions];
+  for (let i = allOptions.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [allOptions[i], allOptions[j]] = [allOptions[j], allOptions[i]];
+  }
+
+  const optionsJson = JSON.stringify(allOptions);
+
+  await client.execute({
+    sql: 'INSERT INTO flashcards (subject_id, topic_id, front_text, front_image, back_answer, options, due_date, interval, ease_factor, repetitions, card_type) VALUES (?, ?, ?, ?, ?, ?, ?, 0, 2.5, 0, ?)',
+    args: [subjectId, topicId, question, imageBase64, correctAnswer, optionsJson, today, 'multiple_choice'],
+  });
+  revalidatePath(`/subject/${subjectId}`);
+  revalidatePath('/');
+}
+
 // Returns cards due today (from SM-2 schedule) + "Again" re-queue for this session
 export async function getDailyQueue(subjectId: number, topicId: number | null = null) {
   await ensureDB();

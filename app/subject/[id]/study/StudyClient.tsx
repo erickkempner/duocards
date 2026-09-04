@@ -15,6 +15,8 @@ type Card = {
   interval: number;
   ease_factor: number;
   repetitions: number;
+  options: string | null;
+  card_type: string;
 };
 
 // Preview of next interval for each button
@@ -59,6 +61,7 @@ export default function StudyClient({
   const [totalCorrect, setTotalCorrect] = useState(0);
   const [clozeInput, setClozeInput] = useState('');
   const [animDir, setAnimDir] = useState<string>(''); // left, right, up, down
+  const [selectedOption, setSelectedOption] = useState<string | null>(null);
 
   // Web Audio sound effects
   const playSound = (type: 'correct' | 'wrong' | 'finish') => {
@@ -199,6 +202,7 @@ export default function StudyClient({
       setAnimDir(''); // Reset animation
       setQueue(newQueue);
       setClozeInput('');
+      setSelectedOption(null);
     }, 300); // Match animation duration (0.3s)
   };
 
@@ -249,88 +253,228 @@ export default function StudyClient({
 
       {/* Card Area */}
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
-        <div className={`flip-card ${isFlipped ? 'flipped' : ''} ${animDir ? `anim-out-${animDir}` : 'fade-in'}`} style={{ minHeight: 280 }}>
-          <div className="flip-card-inner" style={{ minHeight: 280 }}>
+        {currentCard.card_type === 'multiple_choice' ? (
+          // ── Multiple Choice Quiz ──
+          (() => {
+            let parsedOptions: string[] = [];
+            try { parsedOptions = JSON.parse(currentCard.options || '[]'); } catch { /* */ }
+            const correctAnswer = currentCard.back_answer;
+            const isCorrect = selectedOption === correctAnswer;
 
-            {/* Front */}
-            <div className="flip-card-front flex-col gap-4">
-              {currentCard.front_image && (
-                <img src={currentCard.front_image} className="image-preview" alt="Flashcard" style={{ maxHeight: 180 }} />
-              )}
-              {currentCard.front_text && (
-                <h2 style={{ fontSize: 22, margin: 0, lineHeight: 1.4 }}>
-                  {(currentCard.front_text || '').split(/(\[\.\.\.\])/g).map((part, i) =>
-                    part === '[...]' ? (
-                      <input
+            return (
+              <div className={`card ${animDir ? `anim-out-${animDir}` : 'fade-in'}`} style={{ padding: 24 }}>
+                {currentCard.front_image && (
+                  <img src={currentCard.front_image} className="image-preview" alt="Flashcard" style={{ maxHeight: 150, marginBottom: 16 }} />
+                )}
+                <div style={{ fontSize: (currentCard.front_text || '').length > 100 ? 15 : 18, fontWeight: 800, lineHeight: 1.6, whiteSpace: 'pre-wrap', textAlign: (currentCard.front_text || '').includes('\n') ? 'left' : 'center', marginBottom: 20, width: '100%' }}>
+                  {currentCard.front_text}
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 10, width: '100%' }}>
+                  {parsedOptions.map((opt, i) => {
+                    const letter = String.fromCharCode(65 + i); // A, B, C, D
+                    let bg = '#F7F7F7';
+                    let border = '2px solid var(--color-border)';
+                    let color = 'var(--color-text)';
+                    let shadow = '0 3px 0 var(--color-border)';
+
+                    if (selectedOption) {
+                      if (opt === correctAnswer) {
+                        bg = '#EBF8E1';
+                        border = '3px solid var(--color-primary)';
+                        color = 'var(--color-primary-shadow)';
+                        shadow = '0 3px 0 var(--color-primary-shadow)';
+                      } else if (opt === selectedOption && opt !== correctAnswer) {
+                        bg = '#FFEEEE';
+                        border = '3px solid var(--color-danger)';
+                        color = 'var(--color-danger)';
+                        shadow = '0 3px 0 var(--color-danger-shadow)';
+                      } else {
+                        bg = '#F0F0F0';
+                        border = '2px solid #E0E0E0';
+                        color = '#BDBDBD';
+                        shadow = 'none';
+                      }
+                    }
+
+                    return (
+                      <button
                         key={i}
-                        type="text"
-                        value={clozeInput}
-                        onChange={(e) => setClozeInput(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            e.preventDefault();
-                            setIsFlipped(true);
+                        onClick={() => {
+                          if (!selectedOption) {
+                            setSelectedOption(opt);
+                            if (opt === correctAnswer) {
+                              playSound('correct');
+                            } else {
+                              playSound('wrong');
+                            }
                           }
                         }}
-                        placeholder="..."
-                        onClick={(e) => e.stopPropagation()}
+                        disabled={!!selectedOption}
                         style={{
-                          width: '140px',
-                          border: 'none',
-                          borderBottom: '4px solid #1CB0F6',
-                          background: 'transparent',
-                          color: '#1CB0F6',
-                          fontWeight: 900,
-                          textAlign: 'center',
-                          outline: 'none',
-                          fontSize: 'inherit',
-                          fontFamily: 'inherit',
-                          padding: '0 8px'
+                          display: 'flex', alignItems: 'center', gap: 12,
+                          padding: '14px 16px', borderRadius: 16,
+                          background: bg, border, color,
+                          boxShadow: shadow,
+                          cursor: selectedOption ? 'default' : 'pointer',
+                          fontFamily: 'Nunito, sans-serif', fontWeight: 700, fontSize: 15,
+                          textAlign: 'left', transition: 'all 0.15s',
+                          width: '100%',
                         }}
-                      />
-                    ) : part
-                  )}
-                </h2>
-              )}
-              <p style={{ color: 'var(--color-text-light)', fontSize: 13, marginTop: 8 }}>Toque para ver a resposta</p>
-            </div>
-
-            {/* Back */}
-            <div className="flip-card-back flex-col gap-3">
-              <p style={{ color: 'var(--color-primary)', fontSize: 13, fontWeight: 800, textTransform: 'uppercase', letterSpacing: 1 }}>Resposta</p>
-              
-              <h2 style={{ fontSize: 22, fontWeight: 800, lineHeight: 1.4, margin: 0 }}>
-                {(currentCard.back_answer || '').split(/\[\[(.*?)\]\]/g).map((part, i) =>
-                  i % 2 === 1 ? <span key={i} style={{ color: '#1CB0F6', borderBottom: '2px dashed #1CB0F6' }}>{part}</span> : part
-                )}
-              </h2>
-
-              {isCloze && (
-                <div style={{ marginTop: 16, padding: '12px', borderRadius: '12px', background: isClozeCorrect ? '#EBF8E1' : '#FFEEEE', border: `2px solid ${isClozeCorrect ? '#58CC02' : '#FF4B4B'}`, width: '100%' }}>
-                  <p style={{ margin: 0, fontWeight: 800, color: isClozeCorrect ? '#58A700' : '#EA2B2B', fontSize: 14 }}>
-                    {isClozeCorrect ? '🎉 VOCÊ ACERTOU!' : '❌ VOCÊ ERROU'}
-                  </p>
-                  <p style={{ margin: 0, fontSize: 14, color: isClozeCorrect ? '#58A700' : '#EA2B2B', opacity: 0.8 }}>
-                    Você digitou: {clozeInput.trim() || '(em branco)'}
-                  </p>
+                      >
+                        <span style={{
+                          width: 32, height: 32, borderRadius: '50%', display: 'flex',
+                          alignItems: 'center', justifyContent: 'center', flexShrink: 0,
+                          fontWeight: 900, fontSize: 14,
+                          background: selectedOption ? (opt === correctAnswer ? 'var(--color-primary)' : opt === selectedOption ? 'var(--color-danger)' : '#E0E0E0') : subjectColor,
+                          color: 'white',
+                        }}>
+                          {selectedOption ? (opt === correctAnswer ? '✓' : opt === selectedOption && opt !== correctAnswer ? '✗' : letter) : letter}
+                        </span>
+                        <span style={{ flex: 1 }}>{opt}</span>
+                      </button>
+                    );
+                  })}
                 </div>
-              )}
 
-              {currentCard.front_text && !isCloze && (
-                <p style={{ color: 'var(--color-text-light)', fontSize: 13 }}>
-                  {currentCard.repetitions > 0 ? `Revisado ${currentCard.repetitions}x · Intervalo atual: ${currentCard.interval}d` : 'Card novo'}
-                </p>
-              )}
+                {selectedOption && (
+                  <div style={{
+                    marginTop: 16, padding: 12, borderRadius: 12, width: '100%',
+                    background: isCorrect ? '#EBF8E1' : '#FFEEEE',
+                    border: `2px solid ${isCorrect ? '#58CC02' : '#FF4B4B'}`,
+                    textAlign: 'center',
+                  }}>
+                    <p style={{ margin: 0, fontWeight: 800, color: isCorrect ? '#58A700' : '#EA2B2B', fontSize: 15 }}>
+                      {isCorrect ? '🎉 CORRETO!' : '❌ ERRADO!'}
+                    </p>
+                    {!isCorrect && (
+                      <p style={{ margin: '4px 0 0', fontSize: 13, color: '#EA2B2B', opacity: 0.85 }}>
+                        Resposta correta: <strong>{correctAnswer}</strong>
+                      </p>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })()
+        ) : (
+          // ── Basic / Cloze Flip Card ──
+          <div className={`flip-card ${isFlipped ? 'flipped' : ''} ${animDir ? `anim-out-${animDir}` : 'fade-in'}`} style={{ minHeight: 280 }}>
+            <div className="flip-card-inner" style={{ minHeight: 280 }}>
+
+              {/* Front */}
+              <div className="flip-card-front flex-col gap-4">
+                {currentCard.front_image && (
+                  <img src={currentCard.front_image} className="image-preview" alt="Flashcard" style={{ maxHeight: 180 }} />
+                )}
+                {currentCard.front_text && (
+                  <div style={{ fontSize: currentCard.front_text.length > 100 ? 16 : 22, fontWeight: 800, margin: 0, lineHeight: 1.6, whiteSpace: 'pre-wrap', textAlign: currentCard.front_text.includes('\n') ? 'left' : 'center', width: '100%' }}>
+                    {(currentCard.front_text || '').split(/(\[\.\.\.\])/g).map((part, i) =>
+                      part === '[...]' ? (
+                        <input
+                          key={i}
+                          type="text"
+                          value={clozeInput}
+                          onChange={(e) => setClozeInput(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              setIsFlipped(true);
+                            }
+                          }}
+                          placeholder="..."
+                          onClick={(e) => e.stopPropagation()}
+                          style={{
+                            width: '140px',
+                            border: 'none',
+                            borderBottom: '4px solid #1CB0F6',
+                            background: 'transparent',
+                            color: '#1CB0F6',
+                            fontWeight: 900,
+                            textAlign: 'center',
+                            outline: 'none',
+                            fontSize: 'inherit',
+                            fontFamily: 'inherit',
+                            padding: '0 8px'
+                          }}
+                        />
+                      ) : part
+                    )}
+                  </div>
+                )}
+                <p style={{ color: 'var(--color-text-light)', fontSize: 13, marginTop: 8 }}>Toque para ver a resposta</p>
+              </div>
+
+              {/* Back */}
+              <div className="flip-card-back flex-col gap-3">
+                <p style={{ color: 'var(--color-primary)', fontSize: 13, fontWeight: 800, textTransform: 'uppercase', letterSpacing: 1 }}>Resposta</p>
+                
+                <div style={{ fontSize: (currentCard.back_answer || '').length > 100 ? 16 : 22, fontWeight: 800, lineHeight: 1.6, margin: 0, whiteSpace: 'pre-wrap', textAlign: (currentCard.back_answer || '').includes('\n') ? 'left' : 'center', width: '100%' }}>
+                  {(currentCard.back_answer || '').split(/\[\[(.*?)\]\]/g).map((part, i) =>
+                    i % 2 === 1 ? <span key={i} style={{ color: '#1CB0F6', borderBottom: '2px dashed #1CB0F6' }}>{part}</span> : part
+                  )}
+                </div>
+
+                {isCloze && (
+                  <div style={{ marginTop: 16, padding: '12px', borderRadius: '12px', background: isClozeCorrect ? '#EBF8E1' : '#FFEEEE', border: `2px solid ${isClozeCorrect ? '#58CC02' : '#FF4B4B'}`, width: '100%' }}>
+                    <p style={{ margin: 0, fontWeight: 800, color: isClozeCorrect ? '#58A700' : '#EA2B2B', fontSize: 14 }}>
+                      {isClozeCorrect ? '🎉 VOCÊ ACERTOU!' : '❌ VOCÊ ERROU'}
+                    </p>
+                    <p style={{ margin: 0, fontSize: 14, color: isClozeCorrect ? '#58A700' : '#EA2B2B', opacity: 0.8 }}>
+                      Você digitou: {clozeInput.trim() || '(em branco)'}
+                    </p>
+                  </div>
+                )}
+
+                {currentCard.front_text && !isCloze && (
+                  <p style={{ color: 'var(--color-text-light)', fontSize: 13 }}>
+                    {currentCard.repetitions > 0 ? `Revisado ${currentCard.repetitions}x · Intervalo atual: ${currentCard.interval}d` : 'Card novo'}
+                  </p>
+                )}
+              </div>
+
             </div>
-
           </div>
-        </div>
+        )}
       </div>
 
 
       {/* Controls */}
       <div style={{ paddingBottom: 16 }}>
-        {!isFlipped ? (
+        {currentCard.card_type === 'multiple_choice' ? (
+          // Quiz controls: show SRS buttons after selecting an option
+          selectedOption ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <p style={{ textAlign: 'center', color: 'var(--color-text-light)', fontSize: 13, fontWeight: 700 }}>
+                Como você se saiu?
+              </p>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: 8 }}>
+                <button onClick={() => handleAnswer(0)} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, padding: '12px 4px', borderRadius: 16, background: 'var(--color-danger)', border: 'none', boxShadow: '0 4px 0 var(--color-danger-shadow)', cursor: 'pointer', color: 'white', fontFamily: 'Nunito, sans-serif', transition: 'all 0.1s' }}>
+                  <RotateCcw size={18} />
+                  <span style={{ fontWeight: 800, fontSize: 13 }}>ERREI</span>
+                  <span style={{ fontSize: 11, opacity: 0.85 }}>{againLabel}</span>
+                </button>
+                <button onClick={() => handleAnswer(1)} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, padding: '12px 4px', borderRadius: 16, background: 'var(--color-warning)', border: 'none', boxShadow: '0 4px 0 var(--color-warning-shadow)', cursor: 'pointer', color: '#333', fontFamily: 'Nunito, sans-serif', transition: 'all 0.1s' }}>
+                  <BrainCircuit size={18} />
+                  <span style={{ fontWeight: 800, fontSize: 13 }}>DIFÍCIL</span>
+                  <span style={{ fontSize: 11, opacity: 0.85 }}>{hardLabel}</span>
+                </button>
+                <button onClick={() => handleAnswer(2)} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, padding: '12px 4px', borderRadius: 16, background: 'var(--color-primary)', border: 'none', boxShadow: '0 4px 0 var(--color-primary-shadow)', cursor: 'pointer', color: 'white', fontFamily: 'Nunito, sans-serif', transition: 'all 0.1s' }}>
+                  <Check size={18} />
+                  <span style={{ fontWeight: 800, fontSize: 13 }}>BOM</span>
+                  <span style={{ fontSize: 11, opacity: 0.85 }}>{goodLabel}</span>
+                </button>
+                <button onClick={() => handleAnswer(3)} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, padding: '12px 4px', borderRadius: 16, background: 'var(--color-secondary)', border: 'none', boxShadow: '0 4px 0 var(--color-secondary-shadow)', cursor: 'pointer', color: 'white', fontFamily: 'Nunito, sans-serif', transition: 'all 0.1s' }}>
+                  <FastForward size={18} />
+                  <span style={{ fontWeight: 800, fontSize: 13 }}>FÁCIL</span>
+                  <span style={{ fontSize: 11, opacity: 0.85 }}>{easyLabel}</span>
+                </button>
+              </div>
+            </div>
+          ) : null
+        ) : (
+          // Basic / Cloze controls
+          !isFlipped ? (
           <button
             className="btn btn-primary w-full"
             style={{ padding: '16px', fontSize: 18, backgroundColor: subjectColor, boxShadow: `0 4px 0 ${subjectColor}99` }}
@@ -423,6 +567,7 @@ export default function StudyClient({
 
             </div>
           </div>
+        )
         )}
       </div>
 

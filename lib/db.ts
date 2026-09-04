@@ -81,6 +81,7 @@ export async function initDB() {
     `ALTER TABLE flashcards ADD COLUMN due_date DATE DEFAULT (DATE('now'))`,
     `ALTER TABLE flashcards ADD COLUMN card_type TEXT DEFAULT 'basic'`,
     `ALTER TABLE flashcards ADD COLUMN topic_id INTEGER DEFAULT NULL REFERENCES topics(id) ON DELETE SET NULL`,
+    `ALTER TABLE flashcards ADD COLUMN options TEXT DEFAULT NULL`,
     `ALTER TABLE user_stats ADD COLUMN current_streak INTEGER DEFAULT 0`,
     `ALTER TABLE user_stats ADD COLUMN best_streak INTEGER DEFAULT 0`,
     `ALTER TABLE user_stats ADD COLUMN last_study_date DATE DEFAULT NULL`,

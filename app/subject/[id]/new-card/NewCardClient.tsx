@@ -1,10 +1,10 @@
 'use client';
 
 import { useState } from 'react';
-import { createFlashcard, createClozeFlashcards } from '@/app/actions';
+import { createFlashcard, createClozeFlashcards, createMultipleChoiceFlashcard } from '@/app/actions';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { ArrowLeft, Image as ImageIcon } from 'lucide-react';
+import { ArrowLeft, Image as ImageIcon, Plus, Trash2 } from 'lucide-react';
 
 type Topic = { id: number; name: string };
 
@@ -19,7 +19,7 @@ export default function NewCardClient({
 }) {
   const router = useRouter();
 
-  const [mode, setMode] = useState<'basic' | 'cloze'>('basic');
+  const [mode, setMode] = useState<'basic' | 'cloze' | 'quiz'>('basic');
   const [topicId, setTopicId] = useState<number | null>(initialTopicId);
 
   // Basic State
@@ -28,6 +28,11 @@ export default function NewCardClient({
   
   // Cloze State
   const [clozeText, setClozeText] = useState('');
+
+  // Quiz (Multiple Choice) State
+  const [quizQuestion, setQuizQuestion] = useState('');
+  const [quizCorrect, setQuizCorrect] = useState('');
+  const [quizWrong, setQuizWrong] = useState(['', '', '']);
 
   // Shared State
   const [imageFile, setImageFile] = useState<File | null>(null);
@@ -59,19 +64,31 @@ export default function NewCardClient({
     reader.readAsDataURL(file);
   };
 
+  const canSubmit = () => {
+    if (mode === 'basic') return !!backAnswer.trim();
+    if (mode === 'cloze') return !!clozeText.trim();
+    if (mode === 'quiz') {
+      const filledWrong = quizWrong.filter(w => w.trim());
+      return !!quizQuestion.trim() && !!quizCorrect.trim() && filledWrong.length >= 1;
+    }
+    return false;
+  };
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     
-    if (mode === 'basic' && !backAnswer.trim()) return;
-    if (mode === 'cloze' && !clozeText.trim()) return;
+    if (!canSubmit()) return;
 
     setLoading(true);
     try {
       if (mode === 'basic') {
         await createFlashcard(subjectId, frontText.trim(), imagePreview, backAnswer.trim(), topicId);
-      } else {
+      } else if (mode === 'cloze') {
         await createClozeFlashcards(subjectId, clozeText.trim(), imagePreview, topicId);
+      } else if (mode === 'quiz') {
+        const wrongFiltered = quizWrong.filter(w => w.trim()).map(w => w.trim());
+        await createMultipleChoiceFlashcard(subjectId, quizQuestion.trim(), quizCorrect.trim(), wrongFiltered, imagePreview, topicId);
       }
       router.push(`/subject/${subjectId}`);
     } catch (err: any) {
@@ -79,6 +96,24 @@ export default function NewCardClient({
       setError(err.message || 'Erro ao salvar. Tente novamente.');
       setLoading(false);
     }
+  };
+
+  const addWrongOption = () => {
+    if (quizWrong.length < 5) {
+      setQuizWrong([...quizWrong, '']);
+    }
+  };
+
+  const removeWrongOption = (index: number) => {
+    if (quizWrong.length > 1) {
+      setQuizWrong(quizWrong.filter((_, i) => i !== index));
+    }
+  };
+
+  const updateWrongOption = (index: number, value: string) => {
+    const updated = [...quizWrong];
+    updated[index] = value;
+    setQuizWrong(updated);
   };
 
   return (
@@ -95,7 +130,7 @@ export default function NewCardClient({
           type="button"
           onClick={() => { setMode('basic'); setError(''); }}
           className={`btn ${mode === 'basic' ? 'btn-primary' : 'btn-outline'}`}
-          style={{ flex: 1, padding: 12, fontSize: 14 }}
+          style={{ flex: 1, padding: 12, fontSize: 13 }}
         >
           BÁSICO
         </button>
@@ -103,9 +138,17 @@ export default function NewCardClient({
           type="button"
           onClick={() => { setMode('cloze'); setError(''); }}
           className={`btn ${mode === 'cloze' ? 'btn-primary' : 'btn-outline'}`}
-          style={{ flex: 1, padding: 12, fontSize: 14 }}
+          style={{ flex: 1, padding: 12, fontSize: 13 }}
         >
-          OMISSÃO (CLOZE)
+          OMISSÃO
+        </button>
+        <button 
+          type="button"
+          onClick={() => { setMode('quiz'); setError(''); }}
+          className={`btn ${mode === 'quiz' ? 'btn-secondary' : 'btn-outline'}`}
+          style={{ flex: 1, padding: 12, fontSize: 13 }}
+        >
+          QUIZ
         </button>
       </div>
 
@@ -133,12 +176,13 @@ export default function NewCardClient({
             <div className="card">
               <h3 className="mb-4">Frente do Card (Pergunta)</h3>
               <div className="flex flex-col gap-4">
-                <input
-                  type="text"
+                <textarea
                   placeholder="Digite o texto da pergunta..."
                   value={frontText}
                   onChange={e => setFrontText(e.target.value)}
+                  rows={4}
                   className="input-field"
+                  style={{ resize: 'vertical' }}
                 />
               </div>
             </div>
@@ -155,7 +199,7 @@ export default function NewCardClient({
               />
             </div>
           </>
-        ) : (
+        ) : mode === 'cloze' ? (
           <div className="card">
             <h3 className="mb-2">Texto com Lacunas</h3>
             <p style={{ color: 'var(--color-text-light)', fontSize: 14, marginBottom: 16 }}>
@@ -171,6 +215,62 @@ export default function NewCardClient({
               className="input-field"
             />
           </div>
+        ) : (
+          <>
+            <div className="card">
+              <h3 className="mb-4">Pergunta</h3>
+              <textarea
+                placeholder="Digite a questão..."
+                value={quizQuestion}
+                onChange={e => setQuizQuestion(e.target.value)}
+                rows={4}
+                required
+                className="input-field"
+                style={{ resize: 'vertical' }}
+              />
+            </div>
+
+            <div className="card">
+              <h3 className="mb-4" style={{ color: 'var(--color-primary)' }}>✓ Resposta Correta</h3>
+              <input
+                type="text"
+                placeholder="Digite a alternativa correta..."
+                value={quizCorrect}
+                onChange={e => setQuizCorrect(e.target.value)}
+                required
+                className="input-field"
+                style={{ borderColor: 'var(--color-primary)', borderWidth: 2 }}
+              />
+            </div>
+
+            <div className="card">
+              <h3 className="mb-4" style={{ color: 'var(--color-danger)' }}>✗ Alternativas Erradas</h3>
+              <div className="flex flex-col gap-3">
+                {quizWrong.map((opt, i) => (
+                  <div key={i} className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      placeholder={`Alternativa ${i + 1}...`}
+                      value={opt}
+                      onChange={e => updateWrongOption(i, e.target.value)}
+                      className="input-field"
+                      style={{ flex: 1 }}
+                    />
+                    {quizWrong.length > 1 && (
+                      <button type="button" onClick={() => removeWrongOption(i)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--color-danger)', padding: 8 }}>
+                        <Trash2 size={18} />
+                      </button>
+                    )}
+                  </div>
+                ))}
+                {quizWrong.length < 5 && (
+                  <button type="button" onClick={addWrongOption} className="btn btn-outline" style={{ padding: '10px 16px', fontSize: 13, gap: 6 }}>
+                    <Plus size={16} /> ADICIONAR ALTERNATIVA
+                  </button>
+                )}
+              </div>
+            </div>
+          </>
         )}
 
         <div className="card">
@@ -187,8 +287,8 @@ export default function NewCardClient({
 
         {error && <p style={{ color: 'var(--color-danger)', textAlign: 'center', fontWeight: 'bold' }}>{error}</p>}
 
-        <button type="submit" className="btn btn-primary mt-2" disabled={loading || (mode === 'basic' ? !backAnswer.trim() : !clozeText.trim())}>
-          {loading ? 'SALVANDO...' : mode === 'cloze' ? 'GERAR FLASHCARDS' : 'CRIAR FLASHCARD'}
+        <button type="submit" className="btn btn-primary mt-2" disabled={loading || !canSubmit()}>
+          {loading ? 'SALVANDO...' : mode === 'cloze' ? 'GERAR FLASHCARDS' : mode === 'quiz' ? 'CRIAR QUIZ' : 'CRIAR FLASHCARD'}
         </button>
       </form>
     </div>

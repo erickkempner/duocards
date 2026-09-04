@@ -212,6 +212,8 @@ input:focus, textarea:focus, select:focus {
   border-radius: 20px;
   background-color: white;
   box-shadow: 0 4px 0 var(--color-border);
+  overflow-y: auto;
+  max-height: 60vh;
 }
 
 .flip-card-back {

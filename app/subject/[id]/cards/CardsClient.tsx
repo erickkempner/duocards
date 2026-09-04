@@ -107,11 +107,13 @@ export default function CardsClient({
                   <div className="flex flex-col gap-3">
                     <div>
                       <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--color-text-light)', marginBottom: 4, display: 'block' }}>Frente</label>
-                      <input
+                      <textarea
                         className="input-field"
                         value={editFront}
                         onChange={e => setEditFront(e.target.value)}
                         placeholder="Pergunta..."
+                        rows={3}
+                        style={{ resize: 'vertical' }}
                       />
                     </div>
                     <div>
@@ -153,8 +155,8 @@ export default function CardsClient({
                   <div>
                     <div className="flex justify-between items-start">
                       <div style={{ flex: 1, marginRight: 12 }}>
-                        <p style={{ margin: 0, fontSize: 14, color: 'var(--color-text-light)', fontWeight: 600 }}>{card.front_text || '(imagem)'}</p>
-                        <p style={{ margin: '4px 0 0', fontSize: 16, fontWeight: 800 }}>{card.back_answer}</p>
+                        <p style={{ margin: 0, fontSize: 14, color: 'var(--color-text-light)', fontWeight: 600, whiteSpace: 'pre-wrap' }}>{card.front_text || '(imagem)'}</p>
+                        <p style={{ margin: '4px 0 0', fontSize: 16, fontWeight: 800, whiteSpace: 'pre-wrap' }}>{card.back_answer}</p>
                       </div>
                       <div className="flex gap-2">
                         <button onClick={() => startEdit(card)} className="btn btn-outline" style={{ padding: 8 }}>
