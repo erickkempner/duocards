@@ -46,14 +46,32 @@ function htmlToMarkdown(node: Node): string {
     case 'h3':
     case 'h4':
       return `**${children}**\n`;
-    case 'span': {
+    case 'span':
+    case 'font': {
       // Detect inline style bold/underline as fallback
       const style = (el as HTMLElement).style;
       let result = children;
-      if (style.fontWeight === 'bold' || Number(style.fontWeight) >= 600) {
+      
+      const fontWeight = style.fontWeight || '';
+      const fontFamily = (style.fontFamily || '').toLowerCase();
+      const font = (style.font || '').toLowerCase();
+      
+      let isBold = false;
+      let isUnderline = false;
+
+      // Bold detection (including PDF specific font families like Arial-BoldMT)
+      if (fontWeight === 'bold' || fontWeight === 'bolder' || Number(fontWeight) >= 600) isBold = true;
+      if (fontFamily.includes('bold') || font.includes('bold')) isBold = true;
+      if (fontFamily.includes('black') || fontFamily.includes('heavy')) isBold = true;
+
+      // Underline detection (including border-bottom which some PDF viewers use)
+      if (style.textDecoration?.includes('underline')) isUnderline = true;
+      if (style.borderBottomStyle && style.borderBottomStyle !== 'none') isUnderline = true;
+
+      if (isBold && result.trim()) {
         result = `**${result}**`;
       }
-      if (style.textDecoration?.includes('underline')) {
+      if (isUnderline && result.trim()) {
         result = `__${result}__`;
       }
       return result;
@@ -67,10 +85,18 @@ function convertPastedHtml(html: string): string | null {
   try {
     const div = document.createElement('div');
     div.innerHTML = html;
-    const markdown = htmlToMarkdown(div)
+    let markdown = htmlToMarkdown(div)
       .replace(/\n{3,}/g, '\n\n') // collapse excessive newlines
       .replace(/\n+$/, '')        // trim trailing newlines
       .trim();
+
+    // Clean up consecutive formatting markers (common in PDFs where each word/letter is a separate span)
+    // Converts "**Hello** **World**" to "**Hello World**"
+    markdown = markdown
+      .replace(/\*\*\s+\*\*/g, ' ')
+      .replace(/\*\*\*\*/g, '')
+      .replace(/__\s+__/g, ' ')
+      .replace(/____/g, '');
 
     // Only use the converted version if formatting markers are present
     if (markdown.includes('**') || markdown.includes('__')) {
