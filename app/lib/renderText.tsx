@@ -1,37 +1,21 @@
 import React from 'react';
 
 /**
- * Parses **bold** syntax and returns React elements.
- * Supports multiple bold segments in the same string.
- * Also handles the existing [[highlighted]] cloze syntax.
+ * Unified formatter: handles **bold**, __underline__, and [[cloze highlight]].
+ * Use this everywhere text from flashcards is rendered.
  */
-export function renderBold(text: string): React.ReactNode {
+export function renderFormatted(text: string): React.ReactNode {
   if (!text) return text;
 
-  // Split on **...** first
-  const parts = text.split(/(\*\*.*?\*\*)/g);
+  // Split on all recognized patterns in one pass
+  const parts = text.split(/(\*\*.*?\*\*|__.*?__|\ \[\[.*?\]\])/g);
 
   return parts.map((part, i) => {
     if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
       return <strong key={i}>{part.slice(2, -2)}</strong>;
     }
-    return part;
-  });
-}
-
-/**
- * Renders text with both **bold** and [[cloze highlight]] support.
- * Used on the back of flip cards.
- */
-export function renderBoldAndCloze(text: string): React.ReactNode {
-  if (!text) return text;
-
-  // Split on **bold** and [[cloze]] patterns
-  const parts = text.split(/(\*\*.*?\*\*|\[\[.*?\]\])/g);
-
-  return parts.map((part, i) => {
-    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
-      return <strong key={i}>{part.slice(2, -2)}</strong>;
+    if (part.startsWith('__') && part.endsWith('__') && part.length > 4) {
+      return <span key={i} style={{ textDecoration: 'underline' }}>{part.slice(2, -2)}</span>;
     }
     if (part.startsWith('[[') && part.endsWith(']]') && part.length > 4) {
       return (
@@ -43,3 +27,7 @@ export function renderBoldAndCloze(text: string): React.ReactNode {
     return part;
   });
 }
+
+// Legacy aliases — keep so existing imports don't break
+export const renderBold = renderFormatted;
+export const renderBoldAndCloze = renderFormatted;
