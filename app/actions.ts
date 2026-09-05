@@ -67,6 +67,59 @@ function sm2(
 }
 // ─────────────────────────────────────────────────────────────────────────────
 
+// ─── Folders ────────────────────────────────────────────────────────────────
+export async function getFolders() {
+  await ensureDB();
+  const today = new Date().toISOString().split('T')[0];
+  const result = await client.execute({
+    sql: `
+      SELECT f.*,
+        (SELECT COUNT(DISTINCT s.id) FROM subjects s WHERE s.folder_id = f.id) as total_subjects,
+        (SELECT COUNT(fc.id) FROM flashcards fc JOIN subjects s ON s.id = fc.subject_id WHERE s.folder_id = f.id) as total_cards,
+        (SELECT COUNT(fc.id) FROM flashcards fc JOIN subjects s ON s.id = fc.subject_id WHERE s.folder_id = f.id AND fc.due_date <= ?) as due_count
+      FROM folders f
+      ORDER BY f.id DESC
+    `,
+    args: [today],
+  });
+  return result.rows as any[];
+}
+
+export async function getFolder(id: number) {
+  await ensureDB();
+  const result = await client.execute({ sql: 'SELECT * FROM folders WHERE id = ?', args: [id] });
+  return result.rows[0] as any;
+}
+
+export async function createFolder(name: string, color: string) {
+  await ensureDB();
+  const res = await client.execute({ sql: 'INSERT INTO folders (name, color) VALUES (?, ?) RETURNING id', args: [name, color] });
+  revalidatePath('/');
+  return Number(res.rows[0].id);
+}
+
+export async function deleteFolder(id: number) {
+  await ensureDB();
+  await client.execute({ sql: 'DELETE FROM folders WHERE id = ?', args: [id] });
+  revalidatePath('/');
+}
+
+export async function updateSubjectFolder(subjectId: number, folderId: number | null) {
+  await ensureDB();
+  await client.execute({ sql: 'UPDATE subjects SET folder_id = ? WHERE id = ?', args: [folderId, subjectId] });
+  revalidatePath('/');
+  revalidatePath(`/subject/${subjectId}/edit`);
+  if (folderId) revalidatePath(`/folder/${folderId}`);
+}
+
+export async function updateFolder(id: number, name: string, color: string) {
+  await ensureDB();
+  await client.execute({ sql: 'UPDATE folders SET name = ?, color = ? WHERE id = ?', args: [name, color, id] });
+  revalidatePath('/');
+  revalidatePath(`/folder/${id}`);
+}
+// ────────────────────────────────────────────────────────────────────────────
+
 export async function getUserStats(): Promise<number> {
   await ensureDB();
   const result = await client.execute('SELECT total_study_seconds FROM user_stats WHERE id = 1');
@@ -84,6 +137,7 @@ export async function getSubjects() {
          WHERE f.subject_id = s.id AND f.due_date <= ?) as due_count,
         (SELECT COUNT(*) FROM flashcards WHERE subject_id = s.id) as total_cards
       FROM subjects s
+      ORDER BY s.id DESC
     `,
     args: [today],
   });
@@ -133,17 +187,19 @@ export async function getAllDailyQueue() {
   return [...dueResult.rows, ...requeueRows] as any[];
 }
 
-export async function createSubject(name: string, color: string) {
+export async function createSubject(name: string, color: string, folderId: number | null = null) {
   await ensureDB();
-  await client.execute({ sql: 'INSERT INTO subjects (name, color) VALUES (?, ?)', args: [name, color] });
+  await client.execute({ sql: 'INSERT INTO subjects (name, color, folder_id) VALUES (?, ?, ?)', args: [name, color, folderId] });
   revalidatePath('/');
+  if (folderId) revalidatePath(`/folder/${folderId}`);
 }
 
-export async function editSubject(id: number, name: string, color: string) {
+export async function editSubject(id: number, name: string, color: string, folderId: number | null = null) {
   await ensureDB();
-  await client.execute({ sql: 'UPDATE subjects SET name = ?, color = ? WHERE id = ?', args: [name, color, id] });
+  await client.execute({ sql: 'UPDATE subjects SET name = ?, color = ?, folder_id = ? WHERE id = ?', args: [name, color, folderId, id] });
   revalidatePath('/');
   revalidatePath(`/subject/${id}`);
+  if (folderId) revalidatePath(`/folder/${folderId}`);
 }
 
 export async function deleteSubject(id: number) {

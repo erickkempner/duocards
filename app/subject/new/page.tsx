@@ -1,8 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, Suspense } from 'react';
 import { createSubject } from '@/app/actions';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 
@@ -20,24 +20,36 @@ const COLORS = [
   '#8B4513', // Brown
 ];
 
-export default function NewSubject() {
+function NewSubjectForm() {
   const [name, setName] = useState('');
   const [color, setColor] = useState(COLORS[0]);
   const [loading, setLoading] = useState(false);
+  
   const router = useRouter();
+  const searchParams = useSearchParams();
+  
+  const folderIdParam = searchParams.get('folderId');
+  const folderId = folderIdParam ? parseInt(folderIdParam, 10) : null;
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) return;
     
     setLoading(true);
-    await createSubject(name.trim(), color);
-    router.push('/');
+    await createSubject(name.trim(), color, folderId);
+    
+    if (folderId) {
+      router.push(`/folder/${folderId}`);
+    } else {
+      router.push('/');
+    }
   };
+
+  const backUrl = folderId ? `/folder/${folderId}` : '/';
 
   return (
     <div className="container" style={{ paddingBottom: 90 }}>
-      <Link href="/" className="flex items-center gap-2 mb-8" style={{ color: 'var(--color-text-light)', textDecoration: 'none', fontWeight: 700 }}>
+      <Link href={backUrl} className="flex items-center gap-2 mb-8" style={{ color: 'var(--color-text-light)', textDecoration: 'none', fontWeight: 700 }}>
         <ArrowLeft size={20} /> Voltar
       </Link>
       
@@ -54,6 +66,7 @@ export default function NewSubject() {
             maxLength={30}
             autoFocus
             required
+            className="input-field"
           />
         </div>
         
@@ -84,5 +97,13 @@ export default function NewSubject() {
         </button>
       </form>
     </div>
+  );
+}
+
+export default function NewSubject() {
+  return (
+    <Suspense fallback={<div className="container"><p>Carregando...</p></div>}>
+      <NewSubjectForm />
+    </Suspense>
   );
 }

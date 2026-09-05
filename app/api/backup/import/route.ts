@@ -44,17 +44,34 @@ export async function POST(request: NextRequest) {
       DELETE FROM flashcards;
       DELETE FROM topics;
       DELETE FROM subjects;
+      DELETE FROM folders;
       DELETE FROM daily_reviews;
       UPDATE user_stats SET total_study_seconds = 0, current_streak = 0, best_streak = 0, last_study_date = NULL WHERE id = 1;
     `);
+
+    // --- Restore folders with ID remapping (if any) ---
+    const folderIdMap = new Map<number, number>(); // old_id -> new_id
+    
+    if (Array.isArray((data as any).folders)) {
+      for (const f of (data as any).folders) {
+        const result = await client.execute({
+          sql: 'INSERT INTO folders (name, color, created_at) VALUES (?, ?, ?)',
+          args: [f.name, f.color || '#1CB0F6', f.created_at || new Date().toISOString()],
+        });
+        folderIdMap.set(Number(f.id), Number(result.lastInsertRowid));
+      }
+    }
 
     // --- Restore subjects with ID remapping ---
     const subjectIdMap = new Map<number, number>(); // old_id -> new_id
 
     for (const s of data.subjects) {
+      const oldFolderId = s.folder_id ? Number(s.folder_id) : null;
+      const newFolderId = oldFolderId ? (folderIdMap.get(oldFolderId) ?? null) : null;
+
       const result = await client.execute({
-        sql: 'INSERT INTO subjects (name, color, created_at) VALUES (?, ?, ?)',
-        args: [s.name, s.color || '#58CC02', s.created_at || new Date().toISOString()],
+        sql: 'INSERT INTO subjects (name, color, folder_id, created_at) VALUES (?, ?, ?, ?)',
+        args: [s.name, s.color || '#58CC02', newFolderId, s.created_at || new Date().toISOString()],
       });
       subjectIdMap.set(Number(s.id), Number(result.lastInsertRowid));
     }

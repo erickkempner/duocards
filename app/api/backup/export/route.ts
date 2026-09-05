@@ -9,12 +9,14 @@ export async function GET() {
 
     // Fetch all data in parallel
     const [
+      foldersResult,
       subjectsResult,
       topicsResult,
       flashcardsResult,
       userStatsResult,
       dailyReviewsResult,
     ] = await Promise.all([
+      client.execute('SELECT * FROM folders ORDER BY id'),
       client.execute('SELECT * FROM subjects ORDER BY id'),
       client.execute('SELECT * FROM topics ORDER BY id'),
       client.execute('SELECT * FROM flashcards ORDER BY id'),
@@ -28,12 +30,14 @@ export async function GET() {
         app: 'duocards',
         exported_at: new Date().toISOString(),
         counts: {
+          folders: foldersResult.rows.length,
           subjects: subjectsResult.rows.length,
           topics: topicsResult.rows.length,
           flashcards: flashcardsResult.rows.length,
           daily_reviews: dailyReviewsResult.rows.length,
         },
       },
+      folders: foldersResult.rows,
       subjects: subjectsResult.rows,
       topics: topicsResult.rows,
       flashcards: flashcardsResult.rows,

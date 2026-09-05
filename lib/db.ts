@@ -8,10 +8,18 @@ const client = createClient({
 export async function initDB() {
   // Core tables
   await client.executeMultiple(`
+    CREATE TABLE IF NOT EXISTS folders (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      color TEXT DEFAULT '#1CB0F6',
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    );
+
     CREATE TABLE IF NOT EXISTS subjects (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       name TEXT NOT NULL,
       color TEXT DEFAULT '#58CC02',
+      folder_id INTEGER DEFAULT NULL REFERENCES folders(id) ON DELETE SET NULL,
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP
     );
 
@@ -86,6 +94,7 @@ export async function initDB() {
     `ALTER TABLE user_stats ADD COLUMN current_streak INTEGER DEFAULT 0`,
     `ALTER TABLE user_stats ADD COLUMN best_streak INTEGER DEFAULT 0`,
     `ALTER TABLE user_stats ADD COLUMN last_study_date DATE DEFAULT NULL`,
+    `ALTER TABLE subjects ADD COLUMN folder_id INTEGER DEFAULT NULL REFERENCES folders(id) ON DELETE SET NULL`,
   ];
   for (const sql of migrations) {
     try { await client.execute(sql); } catch { /* already exists */ }

@@ -14,17 +14,22 @@ const COLORS = [
 type Topic = { id: number; name: string; subject_id: number; total_cards: number; due_count: number };
 type Card = { id: number; front_text: string; back_answer: string; topic_id: number | null; topic_name: string | null; card_type: string };
 
+type Folder = { id: number; name: string; color: string };
+
 export default function EditSubjectClient({ 
-  subjectId, initialName, initialColor, flashcards, topics
+  subjectId, initialName, initialColor, initialFolderId, flashcards, topics, folders
 }: {
   subjectId: number;
   initialName: string;
   initialColor: string;
+  initialFolderId: number | null;
   flashcards: Card[];
   topics: Topic[];
+  folders: Folder[];
 }) {
   const [name, setName] = useState(initialName);
   const [color, setColor] = useState(initialColor);
+  const [folderId, setFolderId] = useState<number | null>(initialFolderId);
   const [loading, setLoading] = useState(false);
   const router = useRouter();
 
@@ -45,7 +50,7 @@ export default function EditSubjectClient({
     e.preventDefault();
     if (!name.trim()) return;
     setLoading(true);
-    await editSubject(subjectId, name.trim(), color);
+    await editSubject(subjectId, name.trim(), color, folderId);
     router.push(`/subject/${subjectId}`);
   };
 
@@ -165,6 +170,22 @@ export default function EditSubjectClient({
             ))}
           </div>
         </div>
+
+        {folders.length > 0 && (
+          <div>
+            <label className="mb-2 block" style={{ fontWeight: 700 }}>Pasta</label>
+            <select
+              className="input-field"
+              value={folderId || ''}
+              onChange={e => setFolderId(e.target.value ? parseInt(e.target.value) : null)}
+            >
+              <option value="">Nenhuma pasta (Matéria solta)</option>
+              {folders.map(f => (
+                <option key={f.id} value={f.id}>{f.name}</option>
+              ))}
+            </select>
+          </div>
+        )}
         <button type="submit" className="btn btn-primary" disabled={loading || !name.trim()}>
           {loading ? 'SALVANDO...' : 'SALVAR ALTERAÇÕES'}
         </button>
