@@ -5,6 +5,7 @@ import { createFlashcard, createClozeFlashcards, createMultipleChoiceFlashcard }
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { ArrowLeft, Image as ImageIcon, Plus, Trash2 } from 'lucide-react';
+import FormattingTextarea from '@/app/components/FormattingTextarea';
 
 type Topic = { id: number; name: string };
 
@@ -176,27 +177,22 @@ export default function NewCardClient({
           <>
             <div className="card">
               <h3 className="mb-4">Frente do Card (Pergunta)</h3>
-              <div className="flex flex-col gap-4">
-                <textarea
-                  placeholder="Digite o texto da pergunta..."
-                  value={frontText}
-                  onChange={e => setFrontText(e.target.value)}
-                  rows={4}
-                  className="input-field"
-                  style={{ resize: 'vertical' }}
-                />
-              </div>
+              <FormattingTextarea
+                placeholder="Digite o texto da pergunta..."
+                value={frontText}
+                onChange={setFrontText}
+                rows={4}
+              />
             </div>
 
             <div className="card">
               <h3 className="mb-4" style={{ color: 'var(--color-primary)' }}>Verso do Card (Resposta)</h3>
-              <textarea
+              <FormattingTextarea
                 placeholder="Digite a resposta correta..."
                 value={backAnswer}
-                onChange={e => setBackAnswer(e.target.value)}
+                onChange={setBackAnswer}
                 rows={3}
                 required
-                className="input-field"
               />
             </div>
           </>
@@ -207,27 +203,24 @@ export default function NewCardClient({
               Coloque as palavras que quer esconder entre chaves. Ex:<br/>
               A capital do Brasil é <b>{`{{Brasília}}`}</b>
             </p>
-            <textarea
+            <FormattingTextarea
               placeholder="Digite o texto usando {{palavra}}..."
               value={clozeText}
-              onChange={e => setClozeText(e.target.value)}
+              onChange={setClozeText}
               rows={4}
               required
-              className="input-field"
             />
           </div>
         ) : (
           <>
             <div className="card">
               <h3 className="mb-4">Pergunta</h3>
-              <textarea
+              <FormattingTextarea
                 placeholder="Digite a questão..."
                 value={quizQuestion}
-                onChange={e => setQuizQuestion(e.target.value)}
+                onChange={setQuizQuestion}
                 rows={4}
                 required
-                className="input-field"
-                style={{ resize: 'vertical' }}
               />
             </div>
 
@@ -277,13 +270,11 @@ export default function NewCardClient({
               <p style={{ color: 'var(--color-text-light)', fontSize: 13, marginBottom: 12 }}>
                 Por que essa é a resposta certa? Aparece após responder.
               </p>
-              <textarea
+              <FormattingTextarea
                 placeholder="Ex: A capital do Brasil mudou do RJ para Brasília em 1960..."
                 value={quizExplanation}
-                onChange={e => setQuizExplanation(e.target.value)}
+                onChange={setQuizExplanation}
                 rows={3}
-                className="input-field"
-                style={{ resize: 'vertical' }}
               />
             </div>
           </>

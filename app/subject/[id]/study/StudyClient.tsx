@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { answerCard, finishSession } from '@/app/actions';
 import { X, RotateCcw, BrainCircuit, Check, FastForward } from 'lucide-react';
 import { queueOfflineAction } from '@/lib/offlineSync';
+import { renderBold, renderBoldAndCloze } from '@/app/lib/renderText';
 
 type Card = {
   id: number;
@@ -268,7 +269,7 @@ export default function StudyClient({
                   <img src={currentCard.front_image} className="image-preview" alt="Flashcard" style={{ maxHeight: 150, marginBottom: 16 }} />
                 )}
                 <div style={{ fontSize: (currentCard.front_text || '').length > 100 ? 15 : 18, fontWeight: 800, lineHeight: 1.6, whiteSpace: 'pre-wrap', textAlign: (currentCard.front_text || '').includes('\n') ? 'left' : 'center', marginBottom: 20, width: '100%' }}>
-                  {currentCard.front_text}
+                  {renderBold(currentCard.front_text || '')}
                 </div>
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 10, width: '100%' }}>
@@ -332,7 +333,7 @@ export default function StudyClient({
                         }}>
                           {selectedOption ? (opt === correctAnswer ? '✓' : opt === selectedOption && opt !== correctAnswer ? '✗' : letter) : letter}
                         </span>
-                        <span style={{ flex: 1 }}>{opt}</span>
+                        <span style={{ flex: 1 }}>{renderBold(opt)}</span>
                       </button>
                     );
                   })}
@@ -349,7 +350,7 @@ export default function StudyClient({
                       💡 Explicação
                     </p>
                     <p style={{ margin: 0, fontSize: 14, color: isCorrect ? '#2B5900' : '#7A0000', lineHeight: 1.5, whiteSpace: 'pre-wrap' }}>
-                      {currentCard.explanation}
+                      {renderBold(currentCard.explanation || '')}
                     </p>
                   </div>
                 )}
@@ -368,7 +369,7 @@ export default function StudyClient({
                 )}
                 {currentCard.front_text && (
                   <div style={{ fontSize: currentCard.front_text.length > 100 ? 16 : 22, fontWeight: 800, margin: 0, lineHeight: 1.6, whiteSpace: 'pre-wrap', textAlign: currentCard.front_text.includes('\n') ? 'left' : 'center', width: '100%' }}>
-                    {(currentCard.front_text || '').split(/(\[\.\.\.\])/g).map((part, i) =>
+                    {(currentCard.front_text || '').split(/(\[\.\.\.])/).map((part, i) =>
                       part === '[...]' ? (
                         <input
                           key={i}
@@ -397,7 +398,7 @@ export default function StudyClient({
                             padding: '0 8px'
                           }}
                         />
-                      ) : part
+                      ) : renderBold(part)
                     )}
                   </div>
                 )}
@@ -409,9 +410,7 @@ export default function StudyClient({
                 <p style={{ color: 'var(--color-primary)', fontSize: 13, fontWeight: 800, textTransform: 'uppercase', letterSpacing: 1 }}>Resposta</p>
                 
                 <div style={{ fontSize: (currentCard.back_answer || '').length > 100 ? 16 : 22, fontWeight: 800, lineHeight: 1.6, margin: 0, whiteSpace: 'pre-wrap', textAlign: (currentCard.back_answer || '').includes('\n') ? 'left' : 'center', width: '100%' }}>
-                  {(currentCard.back_answer || '').split(/\[\[(.*?)\]\]/g).map((part, i) =>
-                    i % 2 === 1 ? <span key={i} style={{ color: '#1CB0F6', borderBottom: '2px dashed #1CB0F6' }}>{part}</span> : part
-                  )}
+                  {renderBoldAndCloze(currentCard.back_answer || '')}
                 </div>
 
                 {isCloze && (

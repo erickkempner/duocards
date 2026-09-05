@@ -2,6 +2,7 @@ import { getSubjects, getStreakData, getAllDueCount } from "./actions";
 import Link from "next/link";
 import { Flame, Plus, CheckCircle2, BookOpen, Play } from "lucide-react";
 import NotificationBell from "./components/NotificationBell";
+import BackupManager from "./components/BackupManager";
 
 export const dynamic = 'force-dynamic';
 
@@ -86,6 +87,14 @@ export default async function Home() {
       <Link href="/subject/new" className="btn btn-secondary w-full fade-in-delayed" style={{ animationDelay: '0.4s' }}>
         <Plus /> CRIAR NOVA MATÉRIA
       </Link>
+
+      {/* Backup Section */}
+      <div className="fade-in-delayed" style={{ animationDelay: '0.5s', marginTop: 32 }}>
+        <p style={{ fontSize: 12, fontWeight: 800, color: 'var(--color-text-light)', textTransform: 'uppercase', letterSpacing: 1, marginBottom: 8, textAlign: 'center' }}>
+          Gerenciar Dados
+        </p>
+        <BackupManager />
+      </div>
     </div>
   );
 }

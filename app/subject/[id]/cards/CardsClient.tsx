@@ -5,6 +5,7 @@ import { editFlashcard, deleteFlashcard } from '@/app/actions';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { ArrowLeft, Trash2, Save, X, Edit, Tag } from 'lucide-react';
+import FormattingTextarea from '@/app/components/FormattingTextarea';
 
 type Topic = { id: number; name: string; subject_id: number; total_cards: number; due_count: number };
 type Card = { id: number; front_text: string; back_answer: string; topic_id: number | null; topic_name: string | null; card_type: string };
@@ -107,23 +108,20 @@ export default function CardsClient({
                   <div className="flex flex-col gap-3">
                     <div>
                       <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--color-text-light)', marginBottom: 4, display: 'block' }}>Frente</label>
-                      <textarea
-                        className="input-field"
+                      <FormattingTextarea
                         value={editFront}
-                        onChange={e => setEditFront(e.target.value)}
+                        onChange={setEditFront}
                         placeholder="Pergunta..."
                         rows={3}
-                        style={{ resize: 'vertical' }}
                       />
                     </div>
                     <div>
                       <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--color-text-light)', marginBottom: 4, display: 'block' }}>Verso</label>
-                      <textarea
-                        className="input-field"
+                      <FormattingTextarea
                         value={editBack}
-                        onChange={e => setEditBack(e.target.value)}
-                        rows={2}
+                        onChange={setEditBack}
                         placeholder="Resposta..."
+                        rows={2}
                       />
                     </div>
                     {topics.length > 0 && (
