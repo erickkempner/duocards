@@ -64,6 +64,7 @@ export default function StudyClient({
   const [clozeInput, setClozeInput] = useState('');
   const [animDir, setAnimDir] = useState<string>(''); // left, right, up, down
   const [selectedOption, setSelectedOption] = useState<string | null>(null);
+  const [zoomedImage, setZoomedImage] = useState<string | null>(null);
 
   // Web Audio sound effects
   const playSound = (type: 'correct' | 'wrong' | 'finish') => {
@@ -266,7 +267,7 @@ export default function StudyClient({
             return (
               <div className={`card ${animDir ? `anim-out-${animDir}` : 'fade-in'}`} style={{ padding: 24 }}>
                 {currentCard.front_image && (
-                  <img src={currentCard.front_image} className="image-preview" alt="Flashcard" style={{ maxHeight: 150, marginBottom: 16 }} />
+                  <img src={currentCard.front_image} className="image-preview" alt="Flashcard" style={{ maxHeight: 150, marginBottom: 16, cursor: 'zoom-in' }} onClick={() => setZoomedImage(currentCard.front_image)} />
                 )}
                 <div style={{ fontSize: (currentCard.front_text || '').length > 100 ? 15 : 18, fontWeight: 800, lineHeight: 1.6, whiteSpace: 'pre-wrap', textAlign: (currentCard.front_text || '').includes('\n') ? 'left' : 'center', marginBottom: 20, width: '100%' }}>
                   {renderBold(currentCard.front_text || '')}
@@ -365,7 +366,7 @@ export default function StudyClient({
               {/* Front */}
               <div className="flip-card-front flex-col gap-4">
                 {currentCard.front_image && (
-                  <img src={currentCard.front_image} className="image-preview" alt="Flashcard" style={{ maxHeight: 180 }} />
+                  <img src={currentCard.front_image} className="image-preview" alt="Flashcard" style={{ maxHeight: 180, cursor: 'zoom-in' }} onClick={(e) => { e.stopPropagation(); setZoomedImage(currentCard.front_image); }} />
                 )}
                 {currentCard.front_text && (
                   <div style={{ fontSize: currentCard.front_text.length > 100 ? 16 : 22, fontWeight: 800, margin: 0, lineHeight: 1.6, whiteSpace: 'pre-wrap', textAlign: currentCard.front_text.includes('\n') ? 'left' : 'center', width: '100%' }}>
@@ -568,6 +569,21 @@ export default function StudyClient({
         )
         )}
       </div>
+
+      {/* Zoom Modal */}
+      {zoomedImage && (
+        <div 
+          style={{
+            position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
+            backgroundColor: 'rgba(0,0,0,0.85)', zIndex: 9999,
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            padding: 24, cursor: 'zoom-out'
+          }}
+          onClick={() => setZoomedImage(null)}
+        >
+          <img src={zoomedImage} alt="Zoomed" style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain', borderRadius: 8 }} />
+        </div>
+      )}
 
     </div>
   );
