@@ -41,11 +41,11 @@ export default function NewFolder() {
         <ArrowLeft size={20} /> Voltar
       </Link>
       
-      <h1 className="mb-6">Nova Pasta</h1>
+      <h1 className="mb-6">Nova Matéria</h1>
       
       <form onSubmit={handleSave} className="flex flex-col gap-6">
         <div>
-          <label className="mb-2 block" style={{ fontWeight: 700, color: 'var(--color-text)' }}>Nome da Pasta</label>
+          <label className="mb-2 block" style={{ fontWeight: 700, color: 'var(--color-text)' }}>Nome da Matéria</label>
           <input 
             type="text" 
             placeholder="Ex: Idiomas, Exatas, Vestibular..." 
@@ -81,7 +81,7 @@ export default function NewFolder() {
         </div>
         
         <button type="submit" className="btn btn-primary mt-4" disabled={loading || !name.trim()}>
-          {loading ? 'SALVANDO...' : 'CRIAR PASTA'}
+          {loading ? 'SALVANDO...' : 'CRIAR MATÉRIA'}
         </button>
       </form>
     </div>

@@ -98,7 +98,7 @@ export default function CardsClient({
           <div className="flex items-center gap-2 mb-3">
             <Tag size={16} color="var(--color-text-light)" />
             <h3 style={{ margin: 0, fontSize: 14, color: 'var(--color-text-light)', textTransform: 'uppercase', letterSpacing: 1 }}>
-              {group.topic || 'Sem Submatéria'}
+              {group.topic || 'Sem Assunto'}
             </h3>
           </div>
           <div className="flex flex-col gap-3">
@@ -126,14 +126,14 @@ export default function CardsClient({
                     </div>
                     {topics.length > 0 && (
                       <div>
-                        <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--color-text-light)', marginBottom: 4, display: 'block' }}>Submatéria</label>
+                        <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--color-text-light)', marginBottom: 4, display: 'block' }}>Assunto</label>
                         <select
                           className="input-field"
                           value={editTopicId || ''}
                           onChange={e => setEditTopicId(e.target.value ? parseInt(e.target.value) : null)}
                           style={{ width: '100%' }}
                         >
-                          <option value="">Nenhuma (Geral)</option>
+                          <option value="">Nenhum (Geral)</option>
                           {topics.map(t => (
                             <option key={t.id} value={t.id}>{t.name}</option>
                           ))}

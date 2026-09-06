@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { createFlashcard, createClozeFlashcards, createMultipleChoiceFlashcard } from '@/app/actions';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -42,11 +42,8 @@ export default function NewCardClient({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const processImageFile = (file: File) => {
     setImageFile(file);
-
     const reader = new FileReader();
     reader.onloadend = () => {
       const img = new Image();
@@ -65,6 +62,25 @@ export default function NewCardClient({
     };
     reader.readAsDataURL(file);
   };
+
+  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) processImageFile(file);
+  };
+
+  useEffect(() => {
+    const handlePaste = (e: ClipboardEvent) => {
+      if (e.clipboardData?.files && e.clipboardData.files.length > 0) {
+        const file = e.clipboardData.files[0];
+        if (file.type.startsWith('image/')) {
+          e.preventDefault();
+          processImageFile(file);
+        }
+      }
+    };
+    window.addEventListener('paste', handlePaste);
+    return () => window.removeEventListener('paste', handlePaste);
+  }, []);
 
   const canSubmit = () => {
     if (mode === 'basic') return !!backAnswer.trim();
@@ -158,14 +174,14 @@ export default function NewCardClient({
         
         {topics.length > 0 && (
           <div className="card">
-            <h3 className="mb-2">Tópico / Submatéria</h3>
+            <h3 className="mb-2">Assunto</h3>
             <select 
               value={topicId || ''} 
               onChange={e => setTopicId(e.target.value ? parseInt(e.target.value) : null)}
               className="input-field"
               style={{ width: '100%' }}
             >
-              <option value="">Nenhum (Matéria Geral)</option>
+              <option value="">Nenhum (Pasta Geral)</option>
               {topics.map(t => (
                 <option key={t.id} value={t.id}>{t.name}</option>
               ))}
@@ -282,7 +298,7 @@ export default function NewCardClient({
 
         <div className="card">
           <label className="btn btn-outline w-full flex items-center justify-center gap-2 cursor-pointer" style={{ padding: 12 }}>
-            <ImageIcon size={20} /> {imageFile ? 'Trocar Imagem' : 'Adicionar Imagem (Opcional)'}
+            <ImageIcon size={20} /> {imageFile ? 'Trocar Imagem' : 'Adicionar Imagem (Ou cole com Ctrl+V)'}
             <input type="file" accept="image/*" style={{ display: 'none' }} onChange={handleImageChange} />
           </label>
           {imagePreview && (

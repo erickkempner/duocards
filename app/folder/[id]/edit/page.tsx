@@ -67,11 +67,11 @@ export default function EditFolder({ params }: { params: Promise<{ id: string }>
         <ArrowLeft size={20} /> Voltar
       </Link>
       
-      <h1 className="mb-6">Editar Pasta</h1>
+      <h1 className="mb-6">Editar Matéria</h1>
       
       <form onSubmit={handleSave} className="flex flex-col gap-6">
         <div>
-          <label className="mb-2 block" style={{ fontWeight: 700, color: 'var(--color-text)' }}>Nome da Pasta</label>
+          <label className="mb-2 block" style={{ fontWeight: 700, color: 'var(--color-text)' }}>Nome da Matéria</label>
           <input 
             type="text" 
             value={name} 
@@ -110,9 +110,9 @@ export default function EditFolder({ params }: { params: Promise<{ id: string }>
       </form>
 
       <div className="mt-12 p-6" style={{ border: '2px dashed var(--color-danger)', borderRadius: 16 }}>
-        <h3 style={{ color: 'var(--color-danger)', marginTop: 0 }}>Excluir Pasta</h3>
+        <h3 style={{ color: 'var(--color-danger)', marginTop: 0 }}>Excluir Matéria</h3>
         <p style={{ color: 'var(--color-text-light)', fontSize: 14 }}>
-          Isso excluirá a pasta. As matérias dentro dela <strong>não</strong> serão excluídas, elas apenas ficarão soltas na tela inicial.
+          Isso excluirá a matéria. As pastas dentro dela <strong>não</strong> serão excluídas, elas apenas ficarão soltas na tela inicial.
         </p>
         
         {showDeleteConfirm ? (
@@ -126,7 +126,7 @@ export default function EditFolder({ params }: { params: Promise<{ id: string }>
           </div>
         ) : (
           <button onClick={() => setShowDeleteConfirm(true)} className="btn btn-outline mt-4 w-full flex items-center justify-center gap-2" style={{ color: 'var(--color-danger)', borderColor: 'var(--color-danger)' }}>
-            <Trash2 size={18} /> EXCLUIR PASTA
+            <Trash2 size={18} /> EXCLUIR MATÉRIA
           </button>
         )}
       </div>

@@ -1,6 +1,6 @@
 import { getSubject, getDailyQueue, getSubjectStats, getTopics } from '@/app/actions';
 import Link from 'next/link';
-import { ArrowLeft, Play, Plus, BookOpen, CalendarCheck, Sparkles, Edit } from 'lucide-react';
+import { ArrowLeft, Play, Plus, BookOpen, CalendarCheck, Sparkles, Edit, FolderOpen } from 'lucide-react';
 import { redirect } from 'next/navigation';
 
 export default async function SubjectPage({ params }: { params: Promise<{ id: string }> }) {
@@ -18,7 +18,7 @@ export default async function SubjectPage({ params }: { params: Promise<{ id: st
 
   return (
     <div className="container fade-in" style={{ paddingBottom: 90 }}>
-      <Link href="/" className="flex items-center gap-2 mb-8" style={{ color: 'var(--color-text-light)', textDecoration: 'none', fontWeight: 700 }}>
+      <Link href={subject.folder_id ? `/folder/${subject.folder_id}` : "/"} className="flex items-center gap-2 mb-8" style={{ color: 'var(--color-text-light)', textDecoration: 'none', fontWeight: 700 }}>
         <ArrowLeft size={20} /> Voltar
       </Link>
 
@@ -30,7 +30,7 @@ export default async function SubjectPage({ params }: { params: Promise<{ id: st
         </Link>
 
         <div style={{ backgroundColor: subject.color, width: 80, height: 80, borderRadius: '50%', marginBottom: 16, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <BookOpen color="white" size={36} />
+          <FolderOpen color="white" size={36} />
         </div>
         <h1 style={{ fontSize: 32 }}>{subject.name}</h1>
         <p style={{ color: 'var(--color-text-light)' }}>{stats?.total ?? 0} flashcards no total</p>
@@ -80,7 +80,7 @@ export default async function SubjectPage({ params }: { params: Promise<{ id: st
       {/* Tópicos / Submatérias */}
       <div className="fade-in-delayed" style={{ marginTop: 40, animationDelay: '0.2s' }}>
         <div className="flex justify-between items-center mb-4">
-          <h2 style={{ fontSize: 20, margin: 0 }}>Submatérias</h2>
+          <h2 style={{ fontSize: 20, margin: 0 }}>Assuntos</h2>
         </div>
         
         <div className="flex flex-col gap-3" style={{ marginBottom: 40 }}>
@@ -110,7 +110,7 @@ export default async function SubjectPage({ params }: { params: Promise<{ id: st
           })}
           {topics.length === 0 && (
             <p style={{ color: 'var(--color-text-light)', textAlign: 'center', margin: '16px 0' }}>
-              Nenhuma submatéria criada.
+              Nenhum assunto criado.
             </p>
           )}
         </div>
@@ -127,7 +127,7 @@ export default async function SubjectPage({ params }: { params: Promise<{ id: st
           <input 
             type="text" 
             name="name" 
-            placeholder="Nova submatéria (ex: Álgebra)" 
+            placeholder="Novo assunto (ex: Álgebra)" 
             className="input-field" 
             style={{ flex: 1 }}
             required 

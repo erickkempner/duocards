@@ -209,11 +209,11 @@ export default async function StatsPage() {
         )}
       </div>
 
-      {/* Ranking por matéria */}
+      {/* Ranking por pasta */}
       <div className="card fade-in-delayed" style={{ animationDelay: '0.3s' }}>
         <div className="flex items-center gap-2 mb-4">
           <Target size={20} color="#FF9600" />
-          <h3 style={{ margin: 0, fontSize: 16 }}>Por Matéria</h3>
+          <h3 style={{ margin: 0, fontSize: 16 }}>Por Pasta</h3>
         </div>
         <div className="flex flex-col gap-4">
           {bySubject.map((s: any, i: number) => {

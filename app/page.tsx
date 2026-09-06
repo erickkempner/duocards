@@ -45,7 +45,7 @@ export default async function Home() {
       {/* Folders Section */}
       {folders.length > 0 && (
         <div className="mb-8">
-          <h2 className="mb-4 fade-in">Suas Pastas</h2>
+          <h2 className="mb-4 fade-in">Suas Matérias</h2>
           <div className="flex flex-col gap-4">
             {folders.map((f, idx) => {
               const dueCount = Number(f.due_count ?? 0);
@@ -58,12 +58,12 @@ export default async function Home() {
                   <div className="card card-interactive flex justify-between items-center" style={{ borderColor: f.color, borderWidth: 3 }}>
                     <div className="flex items-center gap-4">
                       <div style={{ backgroundColor: f.color, width: 48, height: 48, borderRadius: '16px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                        {isDoneToday ? <CheckCircle2 color="white" /> : <FolderOpen color="white" />}
+                        {isDoneToday ? <CheckCircle2 color="white" /> : <BookOpen color="white" />}
                       </div>
                       <div>
                         <h3 style={{ margin: 0, fontSize: 18 }}>{f.name}</h3>
                         <p style={{ margin: 0, color: 'var(--color-text-light)', fontSize: 13 }}>
-                          {totalSubjects} matérias · {totalCards} cards {dueCount > 0 ? `· ${dueCount} para revisar` : ''}
+                          {totalSubjects} pastas · {totalCards} cards {dueCount > 0 ? `· ${dueCount} para revisar` : ''}
                         </p>
                       </div>
                     </div>
@@ -85,12 +85,12 @@ export default async function Home() {
       {/* Unassigned Subjects Section */}
       {(unassignedSubjects.length > 0 || folders.length === 0) && (
         <>
-          <h2 className="mb-4 fade-in">{folders.length > 0 ? 'Outras Matérias' : 'Suas Matérias'}</h2>
+          <h2 className="mb-4 fade-in">{folders.length > 0 ? 'Outras Pastas' : 'Suas Pastas'}</h2>
           
           {unassignedSubjects.length === 0 ? (
             <div className="text-center mt-4 mb-8 fade-in-delayed" style={{ color: "var(--color-text-light)" }}>
-              <BookOpen size={48} style={{ margin: '16px auto' }} />
-              <p>Nenhuma matéria solta encontrada.</p>
+              <FolderOpen size={48} style={{ margin: '16px auto' }} />
+              <p>Nenhuma pasta solta encontrada.</p>
             </div>
           ) : (
             <div className="flex flex-col gap-4 mb-8">
@@ -104,7 +104,7 @@ export default async function Home() {
                     <div className="card card-interactive flex justify-between items-center" style={{ borderColor: s.color, borderWidth: 3 }}>
                       <div className="flex items-center gap-4">
                         <div style={{ backgroundColor: s.color, width: 48, height: 48, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                          {isDoneToday ? <CheckCircle2 color="white" /> : <BookOpen color="white" />}
+                          {isDoneToday ? <CheckCircle2 color="white" /> : <FolderOpen color="white" />}
                         </div>
                         <div>
                           <h3 style={{ margin: 0, fontSize: 18 }}>{s.name}</h3>
@@ -133,10 +133,10 @@ export default async function Home() {
       )}
 
       <div className="flex flex-col gap-3 fade-in-delayed" style={{ animationDelay: '0.4s' }}>
-        <Link href="/subject/new" className="btn btn-secondary w-full text-center flex justify-center gap-2">
+        <Link href="/folder/new" className="btn btn-secondary w-full text-center flex justify-center gap-2">
           <Plus /> CRIAR NOVA MATÉRIA
         </Link>
-        <Link href="/folder/new" className="btn btn-outline w-full text-center flex justify-center gap-2" style={{ borderStyle: 'dashed' }}>
+        <Link href="/subject/new" className="btn btn-outline w-full text-center flex justify-center gap-2" style={{ borderStyle: 'dashed' }}>
           <FolderOpen /> CRIAR NOVA PASTA
         </Link>
       </div>

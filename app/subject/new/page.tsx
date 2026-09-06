@@ -53,11 +53,11 @@ function NewSubjectForm() {
         <ArrowLeft size={20} /> Voltar
       </Link>
       
-      <h1 className="mb-6">Nova Matéria</h1>
+      <h1 className="mb-6">Nova Pasta</h1>
       
       <form onSubmit={handleSave} className="flex flex-col gap-6">
         <div>
-          <label className="mb-2 block" style={{ fontWeight: 700, color: 'var(--color-text)' }}>Nome da Matéria</label>
+          <label className="mb-2 block" style={{ fontWeight: 700, color: 'var(--color-text)' }}>Nome da Pasta</label>
           <input 
             type="text" 
             placeholder="Ex: Inglês, Biologia..." 
@@ -93,7 +93,7 @@ function NewSubjectForm() {
         </div>
         
         <button type="submit" className="btn btn-primary mt-4" disabled={loading || !name.trim()}>
-          {loading ? 'SALVANDO...' : 'CRIAR MATÉRIA'}
+          {loading ? 'SALVANDO...' : 'CRIAR PASTA'}
         </button>
       </form>
     </div>

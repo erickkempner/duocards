@@ -105,7 +105,7 @@ export default function BackupManager() {
       }
 
       setSuccessMsg(
-        `Importado com sucesso: ${result.imported.subjects} matérias, ${result.imported.flashcards} flashcards`
+        `Importado com sucesso: ${result.imported.subjects} pastas, ${result.imported.flashcards} flashcards`
       );
       setImportStatus('success');
       backupDataRef.current = null;
@@ -259,7 +259,7 @@ export default function BackupManager() {
                 </p>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
                   <div style={{ fontSize: 14, fontWeight: 700 }}>
-                    📚 {preview.subjects} matéria{preview.subjects !== 1 ? 's' : ''}
+                    📚 {preview.subjects} pasta{preview.subjects !== 1 ? 's' : ''}
                   </div>
                   <div style={{ fontSize: 14, fontWeight: 700 }}>
                     📁 {preview.topics} tópico{preview.topics !== 1 ? 's' : ''}

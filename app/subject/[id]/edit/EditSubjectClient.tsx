@@ -55,7 +55,7 @@ export default function EditSubjectClient({
   };
 
   const handleDelete = async () => {
-    if (confirm('Tem certeza que deseja apagar esta matéria? Todos os cards serão apagados para sempre.')) {
+    if (confirm('Tem certeza que deseja apagar esta pasta? Todos os cards serão apagados para sempre.')) {
       setLoading(true);
       await deleteSubject(subjectId);
       router.push('/');
@@ -101,7 +101,7 @@ export default function EditSubjectClient({
   };
 
   const handleTopicDelete = async (id: number) => {
-    if (confirm('Apagar esta submatéria? Os flashcards dela não serão apagados, apenas perderão a submatéria.')) {
+    if (confirm('Apagar este assunto? Os flashcards não serão apagados, apenas perderão o assunto.')) {
       await deleteTopic(id);
       router.refresh();
     }
@@ -141,9 +141,9 @@ export default function EditSubjectClient({
         <ArrowLeft size={20} /> Voltar
       </Link>
       
-      {/* Editar Matéria */}
+      {/* Editar Pasta */}
       <div className="flex justify-between items-center mb-6">
-        <h1 style={{ margin: 0 }}>Editar Matéria</h1>
+        <h1 style={{ margin: 0 }}>Editar Pasta</h1>
         <button type="button" onClick={handleDelete} className="btn btn-outline" style={{ color: 'var(--color-danger)', borderColor: 'var(--color-danger)', padding: '8px 12px' }}>
           <Trash2 size={20} />
         </button>
@@ -151,7 +151,7 @@ export default function EditSubjectClient({
       
       <form onSubmit={handleSave} className="flex flex-col gap-6 mb-12">
         <div>
-          <label className="mb-2 block" style={{ fontWeight: 700 }}>Nome da Matéria</label>
+          <label className="mb-2 block" style={{ fontWeight: 700 }}>Nome da Pasta</label>
           <input 
             type="text" value={name} onChange={e => setName(e.target.value)}
             maxLength={30} required className="input-field"
@@ -173,13 +173,13 @@ export default function EditSubjectClient({
 
         {folders.length > 0 && (
           <div>
-            <label className="mb-2 block" style={{ fontWeight: 700 }}>Pasta</label>
+            <label className="mb-2 block" style={{ fontWeight: 700 }}>Matéria</label>
             <select
               className="input-field"
               value={folderId || ''}
               onChange={e => setFolderId(e.target.value ? parseInt(e.target.value) : null)}
             >
-              <option value="">Nenhuma pasta (Matéria solta)</option>
+              <option value="">Nenhuma matéria (Pasta solta)</option>
               {folders.map(f => (
                 <option key={f.id} value={f.id}>{f.name}</option>
               ))}
@@ -191,10 +191,10 @@ export default function EditSubjectClient({
         </button>
       </form>
 
-      {/* Submatérias */}
+      {/* Assuntos */}
       {topics.length > 0 && (
         <div style={{ marginBottom: 48 }}>
-          <h2 className="mb-4" style={{ fontSize: 20 }}>Submatérias ({topics.length})</h2>
+          <h2 className="mb-4" style={{ fontSize: 20 }}>Assuntos ({topics.length})</h2>
           <div className="flex flex-col gap-3">
             {topics.map(topic => (
               <div key={topic.id} className="card" style={{ padding: '14px 18px' }}>
@@ -205,7 +205,7 @@ export default function EditSubjectClient({
                       className="input-field" 
                       value={editTopicName} 
                       onChange={e => setEditTopicName(e.target.value)} 
-                      placeholder="Nome da submatéria..." 
+                      placeholder="Nome do assunto..." 
                       autoFocus
                     />
                     <div className="flex gap-2">
@@ -267,7 +267,7 @@ export default function EditSubjectClient({
             <div className="flex items-center gap-2 mb-3">
               <Tag size={14} color="var(--color-text-light)" />
               <span style={{ fontSize: 13, color: 'var(--color-text-light)', textTransform: 'uppercase', letterSpacing: 1, fontWeight: 700 }}>
-                {group.topic || 'Sem Submatéria'}
+                {group.topic || 'Sem Assunto'}
               </span>
             </div>
             <div className="flex flex-col gap-3">
@@ -285,9 +285,9 @@ export default function EditSubjectClient({
                       </div>
                       {topics.length > 0 && (
                         <div>
-                          <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--color-text-light)', display: 'block', marginBottom: 4 }}>Submatéria</label>
+                          <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--color-text-light)', display: 'block', marginBottom: 4 }}>Assunto</label>
                           <select className="input-field" value={editTopicId || ''} onChange={e => setEditTopicId(e.target.value ? parseInt(e.target.value) : null)} style={{ width: '100%' }}>
-                            <option value="">Nenhuma (Geral)</option>
+                            <option value="">Nenhum (Geral)</option>
                             {topics.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
                           </select>
                         </div>
