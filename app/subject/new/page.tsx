@@ -90,26 +90,31 @@ function NewSubjectForm() {
           </div>
         </div>
 
-        {folders.length > 0 && (
+        {folders.length > 0 ? (
           <div>
-            <label className="mb-2 block" style={{ fontWeight: 700, color: 'var(--color-text)' }}>Matéria (Opcional)</label>
+            <label className="mb-2 block" style={{ fontWeight: 700, color: 'var(--color-text)' }}>Matéria</label>
             <select 
               className="input-field" 
               value={folderId || ''} 
               onChange={e => setFolderId(e.target.value ? parseInt(e.target.value) : null)}
+              required
             >
-              <option value="">Nenhuma Matéria (Pasta Solta)</option>
+              <option value="" disabled>Selecione uma Matéria...</option>
               {folders.map(f => (
                 <option key={f.id} value={f.id}>{f.name}</option>
               ))}
             </select>
             <p style={{ color: 'var(--color-text-light)', fontSize: 13, marginTop: 8 }}>
-              Pastas ficam dentro das Matérias para organizar seus flashcards.
+              Toda pasta deve pertencer a uma Matéria.
             </p>
           </div>
+        ) : (
+          <p style={{ color: 'var(--color-danger)', fontWeight: 'bold' }}>
+            Você precisa criar uma Matéria antes de criar Pastas.
+          </p>
         )}
         
-        <button type="submit" className="btn btn-primary mt-4" disabled={loading || !name.trim()}>
+        <button type="submit" className="btn btn-primary mt-4" disabled={loading || !name.trim() || (folders.length > 0 && !folderId) || folders.length === 0}>
           {loading ? 'SALVANDO...' : 'CRIAR PASTA'}
         </button>
       </form>

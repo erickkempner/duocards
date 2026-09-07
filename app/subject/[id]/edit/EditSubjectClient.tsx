@@ -178,15 +178,16 @@ export default function EditSubjectClient({
               className="input-field"
               value={folderId || ''}
               onChange={e => setFolderId(e.target.value ? parseInt(e.target.value) : null)}
+              required
             >
-              <option value="">Nenhuma matéria (Pasta solta)</option>
+              <option value="" disabled>Selecione uma Matéria...</option>
               {folders.map(f => (
                 <option key={f.id} value={f.id}>{f.name}</option>
               ))}
             </select>
           </div>
         )}
-        <button type="submit" className="btn btn-primary" disabled={loading || !name.trim()}>
+        <button type="submit" className="btn btn-primary" disabled={loading || !name.trim() || !folderId}>
           {loading ? 'SALVANDO...' : 'SALVAR ALTERAÇÕES'}
         </button>
       </form>
