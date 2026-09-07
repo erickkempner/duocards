@@ -1,35 +1,33 @@
 'use client';
 
-import { useState, Suspense } from 'react';
-import { createSubject } from '@/app/actions';
+import { useState, Suspense, useEffect } from 'react';
+import { createSubject, getFolders } from '@/app/actions';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 
 const COLORS = [
-  '#58CC02', // Green
-  '#1CB0F6', // Blue
-  '#FF4B4B', // Red
-  '#FFC800', // Yellow
-  '#CE82FF', // Purple
-  '#FF9600', // Orange
-  '#00C9B1', // Teal/Cyan
-  '#FF77A8', // Pink
-  '#2B70C9', // Dark Blue
-  '#898989', // Gray
-  '#8B4513', // Brown
+  '#58CC02', '#1CB0F6', '#FF4B4B', '#FFC800', '#CE82FF',
+  '#FF9600', '#00C9B1', '#FF77A8', '#2B70C9', '#898989', '#8B4513',
 ];
+
+type Folder = { id: number; name: string; color: string };
 
 function NewSubjectForm() {
   const [name, setName] = useState('');
   const [color, setColor] = useState(COLORS[0]);
   const [loading, setLoading] = useState(false);
+  const [folders, setFolders] = useState<Folder[]>([]);
   
   const router = useRouter();
   const searchParams = useSearchParams();
   
   const folderIdParam = searchParams.get('folderId');
-  const folderId = folderIdParam ? parseInt(folderIdParam, 10) : null;
+  const [folderId, setFolderId] = useState<number | null>(folderIdParam ? parseInt(folderIdParam, 10) : null);
+
+  useEffect(() => {
+    getFolders().then(setFolders).catch(console.error);
+  }, []);
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -45,7 +43,7 @@ function NewSubjectForm() {
     }
   };
 
-  const backUrl = folderId ? `/folder/${folderId}` : '/';
+  const backUrl = folderIdParam ? `/folder/${folderIdParam}` : '/';
 
   return (
     <div className="container" style={{ paddingBottom: 90 }}>
@@ -91,6 +89,25 @@ function NewSubjectForm() {
             ))}
           </div>
         </div>
+
+        {folders.length > 0 && (
+          <div>
+            <label className="mb-2 block" style={{ fontWeight: 700, color: 'var(--color-text)' }}>Matéria (Opcional)</label>
+            <select 
+              className="input-field" 
+              value={folderId || ''} 
+              onChange={e => setFolderId(e.target.value ? parseInt(e.target.value) : null)}
+            >
+              <option value="">Nenhuma Matéria (Pasta Solta)</option>
+              {folders.map(f => (
+                <option key={f.id} value={f.id}>{f.name}</option>
+              ))}
+            </select>
+            <p style={{ color: 'var(--color-text-light)', fontSize: 13, marginTop: 8 }}>
+              Pastas ficam dentro das Matérias para organizar seus flashcards.
+            </p>
+          </div>
+        )}
         
         <button type="submit" className="btn btn-primary mt-4" disabled={loading || !name.trim()}>
           {loading ? 'SALVANDO...' : 'CRIAR PASTA'}
