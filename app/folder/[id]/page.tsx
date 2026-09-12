@@ -1,30 +1,64 @@
-import { getFolder, getSubjects, getTopics } from "@/app/actions";
+'use client';
+import { useState, useEffect } from 'react';
+import { useParams, useRouter } from 'next/navigation';
+import { getFolder, getSubjects, getTopics, createTopic } from "@/lib/localActions";
 import Link from "next/link";
 import { ArrowLeft, CheckCircle2, Plus, Settings, FolderOpen, ChevronRight, Tag, Play } from "lucide-react";
-import { notFound } from "next/navigation";
-import { revalidatePath } from "next/cache";
 
-export const dynamic = 'force-dynamic';
+export default function FolderPage() {
+  const params = useParams();
+  const router = useRouter();
+  const folderId = parseInt(params.id as string, 10);
+  
+  const [data, setData] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
 
-export default async function FolderPage({ params }: { params: Promise<{ id: string }> }) {
-  const resolvedParams = await params;
-  const folderId = parseInt(resolvedParams.id, 10);
-  const folder = await getFolder(folderId);
+  const loadData = async () => {
+    const folder = await getFolder(folderId);
+    if (!folder) {
+      router.push('/');
+      return;
+    }
 
-  if (!folder) {
-    notFound();
-  }
+    const allSubjects = await getSubjects();
+    const subjectsInFolder = allSubjects.filter((s: any) => s.folder_id === folderId);
 
-  const allSubjects = await getSubjects();
-  const subjectsInFolder = allSubjects.filter(s => s.folder_id === folderId);
+    const subjectsWithTopics = await Promise.all(
+      subjectsInFolder.map(async (s: any) => ({
+        ...s,
+        topics: await getTopics(s.id),
+      }))
+    );
 
-  // Fetch topics for each subject
-  const subjectsWithTopics = await Promise.all(
-    subjectsInFolder.map(async (s) => ({
-      ...s,
-      topics: await getTopics(s.id),
-    }))
+    setData({ folder, subjectsWithTopics });
+    setLoading(false);
+  };
+
+  useEffect(() => {
+    loadData();
+  }, [folderId]);
+
+  const handleCreateTopic = async (e: React.FormEvent, subjectId: number) => {
+    e.preventDefault();
+    const form = e.target as HTMLFormElement;
+    const formData = new FormData(form);
+    const name = formData.get('name') as string;
+    if (name.trim()) {
+      await createTopic(subjectId, name.trim());
+      form.reset();
+      loadData();
+    }
+  };
+
+  if (loading) return (
+    <div className="container" style={{ paddingBottom: 90 }}>
+      <div className="flex justify-center items-center" style={{ minHeight: '60vh' }}>
+        <p style={{ color: 'var(--color-text-light)', fontWeight: 700 }}>Carregando...</p>
+      </div>
+    </div>
   );
+
+  const { folder, subjectsWithTopics } = data;
 
   return (
     <div className="container" style={{ paddingBottom: 90 }}>
@@ -51,7 +85,7 @@ export default async function FolderPage({ params }: { params: Promise<{ id: str
         </div>
       ) : (
         <div className="flex flex-col gap-6 mb-8">
-          {subjectsWithTopics.map((s, idx) => {
+          {subjectsWithTopics.map((s: any, idx: number) => {
             const dueCount = Number(s.due_count ?? 0);
             const totalCards = Number(s.total_cards ?? 0);
             const isDoneToday = totalCards > 0 && dueCount === 0;
@@ -148,15 +182,7 @@ export default async function FolderPage({ params }: { params: Promise<{ id: str
                   )}
 
                   {/* Create Topic Form */}
-                  <form action={async (formData: FormData) => {
-                    'use server';
-                    const name = formData.get('name') as string;
-                    if (name.trim()) {
-                      const { createTopic } = await import('@/app/actions');
-                      await createTopic(subjectId, name.trim());
-                      revalidatePath(`/folder/${folderId}`);
-                    }
-                  }} className="flex gap-2">
+                  <form onSubmit={(e) => handleCreateTopic(e, subjectId)} className="flex gap-2">
                     <input
                       type="text"
                       name="name"

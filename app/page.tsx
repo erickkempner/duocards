@@ -1,18 +1,39 @@
-import { getSubjects, getStreakData, getAllDueCount, getFolders } from "./actions";
+'use client';
+import { useState, useEffect } from 'react';
+import { getSubjects, getStreakData, getAllDueCount, getFolders } from "@/lib/localActions";
 import Link from "next/link";
 import { Flame, Plus, CheckCircle2, BookOpen, Play, FolderOpen } from "lucide-react";
 import NotificationBell from "./components/NotificationBell";
 import BackupManager from "./components/BackupManager";
 
-export const dynamic = 'force-dynamic';
+export default function Home() {
+  const [data, setData] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
 
-export default async function Home() {
-  const { currentStreak, studiedToday } = await getStreakData();
-  const allSubjects = await getSubjects();
-  const folders = await getFolders();
-  const totalDue = await getAllDueCount();
+  useEffect(() => {
+    async function load() {
+      const [{ currentStreak, studiedToday }, allSubjects, folders, totalDue] = await Promise.all([
+        getStreakData(),
+        getSubjects(),
+        getFolders(),
+        getAllDueCount()
+      ]);
+      setData({ currentStreak, studiedToday, allSubjects, folders, totalDue });
+      setLoading(false);
+    }
+    load();
+  }, []);
 
-  const unassignedSubjects = allSubjects.filter(s => s.folder_id === null);
+  if (loading) return (
+    <div className="container" style={{ paddingBottom: 90 }}>
+      <div className="flex justify-center items-center" style={{ minHeight: '60vh' }}>
+        <p style={{ color: 'var(--color-text-light)', fontWeight: 700 }}>Carregando...</p>
+      </div>
+    </div>
+  );
+
+  const { currentStreak, studiedToday, allSubjects, folders, totalDue } = data;
+  const unassignedSubjects = allSubjects.filter((s: any) => s.folder_id === null);
 
   return (
     <div className="container" style={{ paddingBottom: 90 }}>
@@ -47,7 +68,7 @@ export default async function Home() {
         <div className="mb-8">
           <h2 className="mb-4 fade-in">Suas Matérias</h2>
           <div className="flex flex-col gap-4">
-            {folders.map((f, idx) => {
+            {folders.map((f: any, idx: number) => {
               const dueCount = Number(f.due_count ?? 0);
               const totalCards = Number(f.total_cards ?? 0);
               const totalSubjects = Number(f.total_subjects ?? 0);
@@ -87,7 +108,7 @@ export default async function Home() {
         <>
           <h2 className="mb-4 fade-in">Outras Pastas (Sem Matéria)</h2>
           <div className="flex flex-col gap-4 mb-8">
-            {unassignedSubjects.map((s, idx) => {
+            {unassignedSubjects.map((s: any, idx: number) => {
               const dueCount = Number(s.due_count ?? 0);
               const totalCards = Number(s.total_cards ?? 0);
               const isDoneToday = totalCards > 0 && dueCount === 0;

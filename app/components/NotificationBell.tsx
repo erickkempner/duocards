@@ -1,6 +1,7 @@
 'use client';
 import { useState, useEffect } from 'react';
 import { Bell, BellRing } from 'lucide-react';
+import { savePushSubscription } from '@/lib/localActions';
 
 export default function NotificationBell() {
   const [subscribed, setSubscribed] = useState(false);
@@ -14,11 +15,8 @@ export default function NotificationBell() {
           if (sub) {
             setSubscribed(true);
             // Sync with server in case it's missing from DB
-            fetch('/api/subscribe', {
-              method: 'POST',
-              body: JSON.stringify(sub),
-              headers: { 'Content-Type': 'application/json' }
-            }).catch(console.error);
+            const subJson = sub.toJSON();
+            savePushSubscription(sub.endpoint, subJson.keys?.p256dh || '', subJson.keys?.auth || '').catch(console.error);
           }
         });
       });
@@ -50,11 +48,8 @@ export default function NotificationBell() {
       applicationServerKey: urlBase64ToUint8Array(publicKey)
     });
 
-    await fetch('/api/subscribe', {
-      method: 'POST',
-      body: JSON.stringify(sub),
-      headers: { 'Content-Type': 'application/json' }
-    });
+    const subJson = sub.toJSON();
+    await savePushSubscription(sub.endpoint, subJson.keys?.p256dh || '', subJson.keys?.auth || '');
 
     setSubscribed(true);
   };

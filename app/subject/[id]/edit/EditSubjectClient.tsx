@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useMemo } from 'react';
-import { editSubject, deleteSubject, editFlashcard, deleteFlashcard, editTopic, deleteTopic } from '@/app/actions';
+import { editSubject, deleteSubject, editFlashcard, deleteFlashcard, editTopic, deleteTopic } from '@/lib/localActions';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { ArrowLeft, Trash2, Save, X, Edit, Tag, Search } from 'lucide-react';

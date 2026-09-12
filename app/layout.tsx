@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import BottomNav from "./components/BottomNav";
+import DataSync from "./components/DataSync";
 
 export const metadata: Metadata = {
   title: "Duocards - Estudo Diário",
@@ -51,6 +52,7 @@ export default function RootLayout({
         <link rel="apple-touch-icon" href="/apple-icon.png" />
       </head>
       <body suppressHydrationWarning>
+        <DataSync />
         {children}
         <BottomNav />
         <script

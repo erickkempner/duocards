@@ -1,26 +1,57 @@
-import { getSubject, getDailyQueue } from '@/app/actions';
-import { redirect } from 'next/navigation';
+'use client';
+import { useState, useEffect, Suspense } from 'react';
+import { useParams, useSearchParams, useRouter } from 'next/navigation';
+import { getSubject, getDailyQueue } from '@/lib/localActions';
 import StudyClient from './StudyClient';
 
-export default async function StudyPage({ 
-  params,
-  searchParams 
-}: { 
-  params: Promise<{ id: string }>,
-  searchParams: Promise<{ topicId?: string }>
-}) {
-  const { id } = await params;
-  const { topicId: rawTopicId } = await searchParams;
+function StudyPageContent() {
+  const params = useParams();
+  const searchParams = useSearchParams();
+  const router = useRouter();
+
+  const id = params.id as string;
   const subjectId = parseInt(id);
+  const rawTopicId = searchParams.get('topicId');
   const topicId = rawTopicId ? parseInt(rawTopicId) : null;
-  
-  const subject = await getSubject(subjectId);
 
-  if (!subject) redirect('/');
+  const [subject, setSubject] = useState<any>(null);
+  const [queue, setQueue] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  const queue = await getDailyQueue(subjectId, topicId);
+  useEffect(() => {
+    async function load() {
+      const s = await getSubject(subjectId);
+      if (!s) {
+        router.replace('/');
+        return;
+      }
+      const q = await getDailyQueue(subjectId, topicId || undefined);
+      if (q.length === 0) {
+        router.replace(`/subject/${subjectId}`);
+        return;
+      }
+      setSubject(s);
+      setQueue(q);
+      setLoading(false);
+    }
+    load();
+  }, [subjectId, topicId, router]);
 
-  if (queue.length === 0) redirect(`/subject/${subjectId}`);
+  if (loading || !subject) return (
+    <div className="container" style={{ paddingBottom: 90 }}>
+      <div className="flex justify-center items-center" style={{ minHeight: '60vh' }}>
+        <p style={{ color: 'var(--color-text-light)', fontWeight: 700 }}>Carregando...</p>
+      </div>
+    </div>
+  );
 
   return <StudyClient initialQueue={queue} subjectId={subjectId} subjectColor={subject.color} />;
+}
+
+export default function StudyPage() {
+  return (
+    <Suspense fallback={<div className="container"><p>Carregando...</p></div>}>
+      <StudyPageContent />
+    </Suspense>
+  );
 }

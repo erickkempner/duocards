@@ -2,9 +2,8 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { answerCard, finishSession } from '@/app/actions';
+import { answerCard, finishSession } from '@/lib/localActions';
 import { X, RotateCcw, BrainCircuit, Check, FastForward } from 'lucide-react';
-import { queueOfflineAction } from '@/lib/offlineSync';
 import { renderBold, renderBoldAndCloze } from '@/app/lib/renderText';
 
 type Card = {
@@ -137,12 +136,7 @@ export default function StudyClient({
         }());
       });
 
-      finishSession(subjectId, secondsSpent, totalReviewed, totalCorrect).catch(() => {
-        queueOfflineAction({
-          type: 'FINISH_SESSION',
-          payload: [subjectId, secondsSpent, totalReviewed, totalCorrect]
-        });
-      });
+      finishSession(subjectId, secondsSpent, totalReviewed, totalCorrect);
       
       // Always route away after 2.5s confetti
       setTimeout(() => router.push(subjectId === 0 ? '/' : `/subject/${subjectId}`), 2500);
@@ -170,12 +164,7 @@ export default function StudyClient({
       currentCard.interval,
       currentCard.ease_factor,
       currentCard.repetitions,
-    ).catch(() => {
-      queueOfflineAction({
-        type: 'ANSWER_CARD',
-        payload: [currentCard.id, quality, currentCard.interval, currentCard.ease_factor, currentCard.repetitions]
-      });
-    });
+    );
 
     const newQueue = [...queue];
     newQueue.splice(currentIndex, 1);
@@ -211,12 +200,7 @@ export default function StudyClient({
 
   const handleQuit = () => {
     const secondsSpent = Math.floor((Date.now() - startTime) / 1000);
-    finishSession(subjectId, secondsSpent, totalReviewed, totalCorrect).catch(() => {
-      queueOfflineAction({
-        type: 'FINISH_SESSION',
-        payload: [subjectId, secondsSpent, totalReviewed, totalCorrect]
-      });
-    });
+    finishSession(subjectId, secondsSpent, totalReviewed, totalCorrect);
     router.push(subjectId === 0 ? '/' : `/subject/${subjectId}`);
   };
 
@@ -230,7 +214,8 @@ export default function StudyClient({
   if (match) clozeCorrectAnswer = match[1];
 
   const isCloze = !!match; // if it has a cloze gap
-  const isClozeCorrect = isCloze && clozeInput.trim().toLowerCase() === clozeCorrectAnswer.trim().toLowerCase();
+  const normalize = (s: string) => s.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const isClozeCorrect = isCloze && normalize(clozeInput) === normalize(clozeCorrectAnswer);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100dvh', padding: '16px 24px', maxWidth: 600, margin: '0 auto' }}>

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, use } from 'react';
-import { getFolder, updateFolder, deleteFolder } from '@/app/actions';
+import { getFolder, updateFolder, deleteFolder } from '@/lib/localActions';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { ArrowLeft, Trash2 } from 'lucide-react';

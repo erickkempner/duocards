@@ -1,16 +1,55 @@
-import { getSubject, getFlashcards, getTopics } from '@/app/actions';
-import { redirect } from 'next/navigation';
+'use client';
+
+import { useState, useEffect } from 'react';
+import { useParams, useRouter } from 'next/navigation';
+import { getSubject, getFlashcards, getTopics } from '@/lib/localActions';
 import CardsClient from './CardsClient';
 
-export default async function CardsPage({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
-  const subjectId = parseInt(id);
-  const subject = await getSubject(subjectId);
+export default function CardsPage() {
+  const params = useParams();
+  const router = useRouter();
+  const subjectId = parseInt(params.id as string);
 
-  if (!subject) redirect('/');
+  const [data, setData] = useState<{
+    subjectName: string;
+    flashcards: any[];
+    topics: any[];
+  } | null>(null);
+  const [loading, setLoading] = useState(true);
 
-  const flashcards = await getFlashcards(subjectId);
-  const topics = await getTopics(subjectId);
+  useEffect(() => {
+    async function load() {
+      const subject = await getSubject(subjectId);
+      if (!subject) {
+        router.replace('/');
+        return;
+      }
+      const [flashcards, topics] = await Promise.all([
+        getFlashcards(subjectId),
+        getTopics(subjectId),
+      ]);
+      setData({ subjectName: subject.name, flashcards, topics });
+      setLoading(false);
+    }
+    load();
+  }, [subjectId, router]);
 
-  return <CardsClient subjectId={subjectId} subjectName={subject.name} flashcards={flashcards} topics={topics} />;
+  if (loading || !data) {
+    return (
+      <div className="container" style={{ paddingBottom: 90 }}>
+        <div className="flex justify-center items-center" style={{ minHeight: '60vh' }}>
+          <p style={{ color: 'var(--color-text-light)', fontWeight: 700 }}>Carregando...</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <CardsClient
+      subjectId={subjectId}
+      subjectName={data.subjectName}
+      flashcards={data.flashcards}
+      topics={data.topics}
+    />
+  );
 }

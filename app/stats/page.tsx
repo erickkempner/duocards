@@ -1,12 +1,33 @@
-import { getGlobalStats } from '@/app/actions';
+'use client';
+
+import { useState, useEffect } from 'react';
+import { getGlobalStats } from '@/lib/localActions';
 import Link from 'next/link';
 import { ArrowLeft, BarChart2, Brain, Calendar, Flame, Target, TrendingUp, Award, Zap, CheckCircle2, Clock } from 'lucide-react';
 import Heatmap from './Heatmap';
 
-export const dynamic = 'force-dynamic';
+export default function StatsPage() {
+  const [data, setData] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
 
-export default async function StatsPage() {
-  const { overview, bySubject, forecast, heatmap, totalSeconds, currentStreak, bestStreak, totalReviews, accuracyRate, daysStudied } = await getGlobalStats();
+  useEffect(() => {
+    async function load() {
+      const d = await getGlobalStats();
+      setData(d);
+      setLoading(false);
+    }
+    load();
+  }, []);
+
+  if (loading) return (
+    <div className="container" style={{ paddingBottom: 90 }}>
+      <div className="flex justify-center items-center" style={{ minHeight: '60vh' }}>
+        <p style={{ color: 'var(--color-text-light)', fontWeight: 700 }}>Carregando...</p>
+      </div>
+    </div>
+  );
+
+  const { overview, bySubject, forecast, heatmap, totalSeconds, currentStreak, bestStreak, totalReviews, accuracyRate, daysStudied } = data;
 
   const totalMinutes = Math.floor(totalSeconds / 60);
   const hours = Math.floor(totalMinutes / 60);

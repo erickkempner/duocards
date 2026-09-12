@@ -1,14 +1,34 @@
-import { getAllDailyQueue } from '@/app/actions';
-import { redirect } from 'next/navigation';
+'use client';
+import { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
+import { getAllDailyQueue } from '@/lib/localActions';
 import StudyClient from '../subject/[id]/study/StudyClient';
 
-export const dynamic = 'force-dynamic';
+export default function StudyAllPage() {
+  const router = useRouter();
+  const [queue, setQueue] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
 
-export default async function StudyAllPage() {
-  const queue = await getAllDailyQueue();
+  useEffect(() => {
+    async function load() {
+      const q = await getAllDailyQueue();
+      if (q.length === 0) {
+        router.replace('/');
+        return;
+      }
+      setQueue(q);
+      setLoading(false);
+    }
+    load();
+  }, [router]);
 
-  if (queue.length === 0) redirect('/');
+  if (loading) return (
+    <div className="container" style={{ paddingBottom: 90 }}>
+      <div className="flex justify-center items-center" style={{ minHeight: '60vh' }}>
+        <p style={{ color: 'var(--color-text-light)', fontWeight: 700 }}>Carregando...</p>
+      </div>
+    </div>
+  );
 
-  // Use subjectId=0 as a flag for "all subjects" mode
   return <StudyClient initialQueue={queue} subjectId={0} subjectColor="#58CC02" />;
 }

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { createFolder } from '@/app/actions';
+import { createFolder } from '@/lib/localActions';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';

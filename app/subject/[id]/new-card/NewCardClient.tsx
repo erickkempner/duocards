@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { createFlashcard, createClozeFlashcards, createMultipleChoiceFlashcard } from '@/app/actions';
+import { createFlashcard, createClozeFlashcards, createMultipleChoiceFlashcard } from '@/lib/localActions';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { ArrowLeft, Image as ImageIcon, Plus, Trash2 } from 'lucide-react';

@@ -2,15 +2,24 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Home, BarChart2 } from 'lucide-react';
-import { setupOfflineSyncListeners } from '@/lib/offlineSync';
 
 export default function BottomNav() {
   const pathname = usePathname();
+  const [isOnline, setIsOnline] = useState(true);
 
   useEffect(() => {
-    setupOfflineSyncListeners();
+    setIsOnline(navigator.onLine);
+    const handleOnline = () => setIsOnline(true);
+    const handleOffline = () => setIsOnline(false);
+
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
   }, []);
 
   const isHome = pathname === '/';
@@ -65,6 +74,18 @@ export default function BottomNav() {
         <BarChart2 size={22} />
         ESTATÍSTICAS
       </Link>
+
+      {!isOnline && (
+        <div style={{
+          position: 'absolute',
+          top: -6,
+          right: 16,
+          width: 8,
+          height: 8,
+          borderRadius: '50%',
+          backgroundColor: '#FF9600',
+        }} title="Offline" />
+      )}
     </nav>
   );
 }

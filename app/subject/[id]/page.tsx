@@ -1,20 +1,63 @@
-import { getSubject, getDailyQueue, getSubjectStats, getTopics } from '@/app/actions';
+'use client';
+import { useState, useEffect } from 'react';
+import { useParams, useRouter } from 'next/navigation';
+import { getSubject, getDailyQueue, getSubjectStats, getTopics, createTopic } from '@/lib/localActions';
 import Link from 'next/link';
 import { ArrowLeft, Play, Plus, BookOpen, CalendarCheck, Sparkles, Edit, FolderOpen } from 'lucide-react';
-import { redirect } from 'next/navigation';
 
-export default async function SubjectPage({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
-  const subjectId = parseInt(id);
-  const subject = await getSubject(subjectId);
+export default function SubjectPage() {
+  const params = useParams();
+  const router = useRouter();
+  const subjectId = parseInt(params.id as string);
 
-  if (!subject) redirect('/');
+  const [subject, setSubject] = useState<any>(null);
+  const [queue, setQueue] = useState<any[]>([]);
+  const [stats, setStats] = useState<any>(null);
+  const [topics, setTopics] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [topicName, setTopicName] = useState('');
 
-  const queue = await getDailyQueue(subjectId);
-  const stats = await getSubjectStats(subjectId);
-  const topics = await getTopics(subjectId);
+  useEffect(() => {
+    async function load() {
+      const s = await getSubject(subjectId);
+      if (!s) {
+        router.push('/');
+        return;
+      }
+      setSubject(s);
+      
+      const q = await getDailyQueue(subjectId);
+      const st = await getSubjectStats(subjectId);
+      const ts = await getTopics(subjectId);
+      
+      setQueue(q);
+      setStats(st);
+      setTopics(ts);
+      setLoading(false);
+    }
+    load();
+  }, [subjectId, router]);
+
+  if (loading || !subject) return (
+    <div className="container" style={{ paddingBottom: 90 }}>
+      <div className="flex justify-center items-center" style={{ minHeight: '60vh' }}>
+        <p style={{ color: 'var(--color-text-light)', fontWeight: 700 }}>Carregando...</p>
+      </div>
+    </div>
+  );
+
   const pendingCount = queue.length;
   const isDoneToday = pendingCount === 0 && Number(stats?.total ?? 0) > 0;
+
+  const handleCreateTopic = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (topicName.trim()) {
+      await createTopic(subjectId, topicName.trim());
+      setTopicName('');
+      const ts = await getTopics(subjectId);
+      setTopics(ts);
+    }
+  };
 
   return (
     <div className="container fade-in" style={{ paddingBottom: 90 }}>
@@ -116,17 +159,11 @@ export default async function SubjectPage({ params }: { params: Promise<{ id: st
         </div>
 
         {/* Create Topic Form */}
-        <form action={async (formData) => {
-          'use server';
-          const name = formData.get('name') as string;
-          if (name.trim()) {
-            const { createTopic } = await import('@/app/actions');
-            await createTopic(subjectId, name.trim());
-          }
-        }} className="flex gap-2">
+        <form onSubmit={handleCreateTopic} className="flex gap-2">
           <input 
             type="text" 
-            name="name" 
+            value={topicName}
+            onChange={(e) => setTopicName(e.target.value)}
             placeholder="Novo assunto (ex: Álgebra)" 
             className="input-field" 
             style={{ flex: 1 }}
