@@ -1,61 +1,8 @@
-// Client-side actions that mirror app/actions.ts
-// All reads/writes go to IndexedDB — works offline
-// Mutations also queue a server sync for when online
-
 import {
   dbGet, dbGetAll, dbGetAllByIndex, dbPut, dbDelete,
   getNextTempId, queueSync, getToday,
 } from './localDB';
-
-// ─── SM-2 Algorithm (copied from server) ────────────────────────────
-
-type SRSResult = {
-  interval: number;
-  easeFactor: number;
-  repetitions: number;
-  dueDate: string;
-  requeue: boolean;
-};
-
-function sm2(
-  quality: 0 | 1 | 2 | 3,
-  prevInterval: number,
-  prevEaseFactor: number,
-  prevRepetitions: number,
-): SRSResult {
-  let interval = prevInterval;
-  let easeFactor = prevEaseFactor;
-  let repetitions = prevRepetitions;
-  let requeue = false;
-
-  if (quality === 0) {
-    repetitions = 0;
-    interval = 1;
-    easeFactor = Math.max(1.3, easeFactor - 0.2);
-    requeue = true;
-  } else if (quality === 1) {
-    if (interval === 0) interval = 1;
-    else interval = Math.max(1, Math.round(interval * 1.2));
-    easeFactor = Math.max(1.3, easeFactor - 0.15);
-  } else if (quality === 2) {
-    if (repetitions === 0) interval = 1;
-    else if (repetitions === 1) interval = 6;
-    else interval = Math.round(interval * easeFactor);
-    repetitions += 1;
-  } else if (quality === 3) {
-    if (repetitions === 0) interval = 4;
-    else if (repetitions === 1) interval = 10;
-    else interval = Math.round(interval * easeFactor * 1.3);
-    easeFactor = Math.min(3.5, easeFactor + 0.15);
-    repetitions += 1;
-  }
-
-  const due = new Date();
-  due.setDate(due.getDate() + interval);
-  const dueDate = due.toISOString().split('T')[0];
-
-  return { interval, easeFactor, repetitions, dueDate, requeue };
-}
+import { getNextState, type Quality, type CardState } from './anki';
 
 // ─── Types ──────────────────────────────────────────────────────────
 
@@ -87,6 +34,10 @@ export type Flashcard = {
   repetitions: number;
   due_date: string;
   card_type: string;
+  card_state: CardState;
+  learning_step: number;
+  lapses: number;
+  due_timestamp: number;
   options: string | null;
   explanation: string | null;
 };
@@ -489,6 +440,10 @@ export async function createFlashcard(
     repetitions: 0,
     due_date: today,
     card_type: 'basic',
+    card_state: 'new' as CardState,
+    learning_step: 0,
+    lapses: 0,
+    due_timestamp: 0,
     options: null,
     explanation: null,
   });
@@ -539,6 +494,10 @@ export async function createClozeFlashcards(
       repetitions: 0,
       due_date: today,
       card_type: 'cloze',
+      card_state: 'new' as CardState,
+      learning_step: 0,
+      lapses: 0,
+      due_timestamp: 0,
       options: null,
       explanation: null,
     });
@@ -581,6 +540,10 @@ export async function createMultipleChoiceFlashcard(
     repetitions: 0,
     due_date: today,
     card_type: 'multiple_choice',
+    card_state: 'new' as CardState,
+    learning_step: 0,
+    lapses: 0,
+    due_timestamp: 0,
     options: JSON.stringify(allOptions),
     explanation: explanation.trim() || null,
   });
@@ -607,30 +570,36 @@ export async function deleteFlashcard(id: number) {
 
 export async function answerCard(
   cardId: number,
-  quality: 0 | 1 | 2 | 3,
-  prevInterval: number,
-  prevEaseFactor: number,
-  prevRepetitions: number,
+  quality: Quality,
+  cardState: CardState,
+  currentInterval: number,
+  easeFactor: number,
+  learningStep: number,
+  lapses: number,
 ) {
   const today = getToday();
-  const { interval, easeFactor, repetitions, dueDate, requeue } = sm2(quality, prevInterval, prevEaseFactor, prevRepetitions);
+  const result = getNextState(cardState, quality, currentInterval, easeFactor, learningStep, lapses);
 
   const card = await dbGet<Flashcard>('flashcards', cardId);
   if (card) {
     await dbPut('flashcards', {
       ...card,
-      interval,
-      ease_factor: easeFactor,
-      repetitions,
-      due_date: dueDate,
+      interval: result.interval,
+      ease_factor: result.easeFactor,
+      repetitions: result.cardState === 'review' ? (card.repetitions + (quality >= 2 ? 1 : 0)) : card.repetitions,
+      due_date: result.dueDate,
+      card_state: result.cardState,
+      learning_step: result.learningStep,
+      lapses: result.lapses,
+      due_timestamp: result.dueTimestamp,
     });
   }
 
-  if (requeue) {
+  // Manage study_queue for intra-session requeue
+  if (result.requeueInSession) {
     const queue = await dbGetAll<StudyQueueItem>('study_queue');
     const todayQueue = queue.filter(q => q.session_date === today);
     const maxOrder = todayQueue.reduce((m, q) => Math.max(m, q.order_index), 0);
-    // Remove existing entry for this card if any
     const existing = queue.find(q => q.flashcard_id === cardId);
     if (existing) await dbDelete('study_queue', existing.id);
     const sqId = await getNextTempId();
@@ -648,7 +617,7 @@ export async function answerCard(
 
   await queueSync({
     action: 'answerCard',
-    args: [cardId, quality, prevInterval, prevEaseFactor, prevRepetitions],
+    args: [cardId, quality, cardState, currentInterval, easeFactor, learningStep, lapses],
     createdAt: Date.now(),
   });
 }

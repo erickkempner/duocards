@@ -91,6 +91,10 @@ export async function initDB() {
     `ALTER TABLE flashcards ADD COLUMN topic_id INTEGER DEFAULT NULL REFERENCES topics(id) ON DELETE SET NULL`,
     `ALTER TABLE flashcards ADD COLUMN options TEXT DEFAULT NULL`,
     `ALTER TABLE flashcards ADD COLUMN explanation TEXT DEFAULT NULL`,
+    `ALTER TABLE flashcards ADD COLUMN card_state TEXT DEFAULT 'new'`,
+    `ALTER TABLE flashcards ADD COLUMN learning_step INTEGER DEFAULT 0`,
+    `ALTER TABLE flashcards ADD COLUMN lapses INTEGER DEFAULT 0`,
+    `ALTER TABLE flashcards ADD COLUMN due_timestamp INTEGER DEFAULT 0`,
     `ALTER TABLE user_stats ADD COLUMN current_streak INTEGER DEFAULT 0`,
     `ALTER TABLE user_stats ADD COLUMN best_streak INTEGER DEFAULT 0`,
     `ALTER TABLE user_stats ADD COLUMN last_study_date DATE DEFAULT NULL`,
@@ -99,6 +103,11 @@ export async function initDB() {
   for (const sql of migrations) {
     try { await client.execute(sql); } catch { /* already exists */ }
   }
+
+  // Migrate existing data: cards with repetitions > 0 are already in review state
+  try {
+    await client.execute(`UPDATE flashcards SET card_state = 'review' WHERE repetitions > 0 AND (card_state IS NULL OR card_state = 'new')`);
+  } catch { /* ignore */ }
 }
 
 export default client;

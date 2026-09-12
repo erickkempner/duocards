@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { answerCard, finishSession } from '@/lib/localActions';
+import { getIntervalLabels, getNextState, type CardState, type Quality } from '@/lib/anki';
 import { X, RotateCcw, BrainCircuit, Check, FastForward } from 'lucide-react';
 import { renderBold, renderBoldAndCloze } from '@/app/lib/renderText';
 
@@ -18,30 +19,11 @@ type Card = {
   options: string | null;
   explanation: string | null;
   card_type: string;
+  card_state: CardState;
+  learning_step: number;
+  lapses: number;
+  due_timestamp: number;
 };
-
-// Preview of next interval for each button
-function getNextIntervalLabel(quality: 0 | 1 | 2 | 3, interval: number, easeFactor: number, repetitions: number): string {
-  if (quality === 0) return 'hoje';
-  if (quality === 1) {
-    const next = interval === 0 ? 1 : Math.max(1, Math.round(interval * 1.2));
-    return next === 1 ? 'amanhã' : `${next}d`;
-  }
-  if (quality === 2) {
-    let next: number;
-    if (repetitions === 0) next = 1;
-    else if (repetitions === 1) next = 6;
-    else next = Math.round(interval * easeFactor);
-    return next === 1 ? 'amanhã' : `${next}d`;
-  }
-  // Easy
-  let next: number;
-  if (repetitions === 0) next = 4;
-  else if (repetitions === 1) next = 10;
-  else next = Math.round(interval * easeFactor * 1.3);
-  if (next >= 30) return `${Math.round(next / 30)}m`;
-  return `${next}d`;
-}
 
 export default function StudyClient({
   initialQueue,
@@ -157,13 +139,24 @@ export default function StudyClient({
     (totalReviewed / (totalReviewed + remaining)) * 100
   ));
 
-  const handleAnswer = async (quality: 0 | 1 | 2 | 3) => {
-    answerCard(
-      currentCard.id,
+  const handleAnswer = async (quality: Quality) => {
+    const result = getNextState(
+      currentCard.card_state,
       quality,
       currentCard.interval,
       currentCard.ease_factor,
-      currentCard.repetitions,
+      currentCard.learning_step,
+      currentCard.lapses
+    );
+
+    answerCard(
+      currentCard.id,
+      quality,
+      currentCard.card_state,
+      currentCard.interval,
+      currentCard.ease_factor,
+      currentCard.learning_step,
+      currentCard.lapses
     );
 
     const newQueue = [...queue];
@@ -172,13 +165,6 @@ export default function StudyClient({
     if (quality === 0) {
       playSound('wrong');
       setAnimDir('down'); // Again goes down
-      const updatedCard: Card = {
-        ...currentCard,
-        ease_factor: Math.max(1.3, currentCard.ease_factor - 0.2),
-        repetitions: 0,
-        interval: 1,
-      };
-      newQueue.push(updatedCard);
     } else {
       playSound('correct');
       if (quality === 1) setAnimDir('left');
@@ -187,6 +173,22 @@ export default function StudyClient({
       
       setTotalReviewed(t => t + 1);
       if (quality >= 2) setTotalCorrect(c => c + 1);
+    }
+
+    if (result.requeueInSession) {
+      const updatedCard: Card = {
+        ...currentCard,
+        card_state: result.cardState,
+        interval: result.interval,
+        ease_factor: result.easeFactor,
+        learning_step: result.learningStep,
+        lapses: result.lapses,
+        due_timestamp: result.dueTimestamp,
+        repetitions: result.cardState === 'review' ? (currentCard.repetitions + (quality >= 2 ? 1 : 0)) : currentCard.repetitions,
+      };
+      newQueue.push(updatedCard);
+      // Sort queue so items due earlier (e.g. 1min) come before items due later (e.g. 10min)
+      newQueue.sort((a, b) => (a.due_timestamp || 0) - (b.due_timestamp || 0));
     }
 
     setTimeout(() => {
@@ -204,10 +206,16 @@ export default function StudyClient({
     router.push(subjectId === 0 ? '/' : `/subject/${subjectId}`);
   };
 
-  const againLabel = getNextIntervalLabel(0, currentCard.interval, currentCard.ease_factor, currentCard.repetitions);
-  const hardLabel  = getNextIntervalLabel(1, currentCard.interval, currentCard.ease_factor, currentCard.repetitions);
-  const goodLabel  = getNextIntervalLabel(2, currentCard.interval, currentCard.ease_factor, currentCard.repetitions);
-  const easyLabel  = getNextIntervalLabel(3, currentCard.interval, currentCard.ease_factor, currentCard.repetitions);
+  const labels = getIntervalLabels(
+    currentCard.card_state,
+    currentCard.interval,
+    currentCard.ease_factor,
+    currentCard.learning_step
+  );
+  const againLabel = labels.again;
+  const hardLabel  = labels.hard;
+  const goodLabel  = labels.good;
+  const easyLabel  = labels.easy;
 
   let clozeCorrectAnswer = '';
   const match = (currentCard.back_answer || '').match(/\[\[(.*?)\]\]/);

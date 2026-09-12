@@ -7,65 +7,7 @@ async function ensureDB() {
   await initDB();
 }
 
-// ─── SM-2 Algorithm ──────────────────────────────────────────────────────────
-// quality: 0=Again, 1=Hard, 2=Good, 3=Easy
-
-type SRSResult = {
-  interval: number;       // days until next review
-  easeFactor: number;
-  repetitions: number;
-  dueDate: string;        // YYYY-MM-DD
-  requeue: boolean;       // whether to put back in today's session
-};
-
-function sm2(
-  quality: 0 | 1 | 2 | 3,
-  prevInterval: number,
-  prevEaseFactor: number,
-  prevRepetitions: number,
-): SRSResult {
-  let interval = prevInterval;
-  let easeFactor = prevEaseFactor;
-  let repetitions = prevRepetitions;
-  let requeue = false;
-
-  if (quality === 0) {
-    // Again — reset progress, comes back in same session AND tomorrow
-    repetitions = 0;
-    interval = 1;
-    easeFactor = Math.max(1.3, easeFactor - 0.2);
-    requeue = true;
-
-  } else if (quality === 1) {
-    // Hard — slightly longer, ease decreases
-    if (interval === 0) interval = 1;
-    else interval = Math.max(1, Math.round(interval * 1.2));
-    easeFactor = Math.max(1.3, easeFactor - 0.15);
-    // repetitions stays same — don't advance streak
-
-  } else if (quality === 2) {
-    // Good — standard SM-2 progression
-    if (repetitions === 0) interval = 1;
-    else if (repetitions === 1) interval = 6;
-    else interval = Math.round(interval * easeFactor);
-    repetitions += 1;
-
-  } else if (quality === 3) {
-    // Easy — fast progression, ease increases
-    if (repetitions === 0) interval = 4;
-    else if (repetitions === 1) interval = 10;
-    else interval = Math.round(interval * easeFactor * 1.3);
-    easeFactor = Math.min(3.5, easeFactor + 0.15);
-    repetitions += 1;
-  }
-
-  const due = new Date();
-  due.setDate(due.getDate() + interval);
-  const dueDate = due.toISOString().split('T')[0];
-
-  return { interval, easeFactor, repetitions, dueDate, requeue };
-}
-// ─────────────────────────────────────────────────────────────────────────────
+import { getNextState, type Quality, type CardState } from '@/lib/anki';
 
 // ─── Folders ────────────────────────────────────────────────────────────────
 export async function getFolders() {
@@ -415,23 +357,26 @@ export async function getDailyQueue(subjectId: number, topicId: number | null = 
 
 export async function answerCard(
   cardId: number,
-  quality: 0 | 1 | 2 | 3,
-  prevInterval: number,
-  prevEaseFactor: number,
-  prevRepetitions: number,
+  quality: Quality,
+  cardState: CardState,
+  currentInterval: number,
+  easeFactor: number,
+  learningStep: number,
+  lapses: number,
 ) {
   await ensureDB();
   const today = new Date().toISOString().split('T')[0];
-  const { interval, easeFactor, repetitions, dueDate, requeue } = sm2(quality, prevInterval, prevEaseFactor, prevRepetitions);
+  const result = getNextState(cardState, quality, currentInterval, easeFactor, learningStep, lapses);
 
   // Update the card's SRS data
   await client.execute({
-    sql: `UPDATE flashcards SET interval = ?, ease_factor = ?, repetitions = ?, due_date = ? WHERE id = ?`,
-    args: [interval, easeFactor, repetitions, dueDate, cardId],
+    sql: `UPDATE flashcards SET interval = ?, ease_factor = ?, due_date = ?, card_state = ?, learning_step = ?, lapses = ?, due_timestamp = ?,
+          repetitions = CASE WHEN ? = 'review' THEN repetitions + CASE WHEN ? >= 2 THEN 1 ELSE 0 END ELSE repetitions END
+          WHERE id = ?`,
+    args: [result.interval, result.easeFactor, result.dueDate, result.cardState, result.learningStep, result.lapses, result.dueTimestamp, result.cardState, quality, cardId],
   });
 
-  if (requeue) {
-    // Put card back in today's session queue (INSERT OR REPLACE to handle duplicates)
+  if (result.requeueInSession) {
     const maxOrder = await client.execute({
       sql: `SELECT COALESCE(MAX(order_index), 0) as m FROM study_queue WHERE session_date = ?`,
       args: [today],
@@ -442,7 +387,6 @@ export async function answerCard(
       args: [cardId, today, nextOrder],
     });
   } else {
-    // Remove from re-queue if it was there
     await client.execute({
       sql: `DELETE FROM study_queue WHERE flashcard_id = ? AND session_date = ?`,
       args: [cardId, today],
