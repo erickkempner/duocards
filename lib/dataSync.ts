@@ -56,10 +56,22 @@ let isSyncing = false;
 
 // ─── Pull: Server → IndexedDB ───────────────────────────────────────
 
+let cleanupDone = false;
+
 export async function pullFromServer(): Promise<boolean> {
   if (!navigator.onLine) return false;
 
   try {
+    // Run server-side cleanup once per session to remove duplicate folders/subjects
+    if (!cleanupDone) {
+      try {
+        await fetch('/api/cleanup', { method: 'POST' });
+        cleanupDone = true;
+      } catch {
+        // Non-critical — continue with pull even if cleanup fails
+      }
+    }
+
     const res = await fetch('/api/sync');
     if (!res.ok) return false;
 
@@ -107,11 +119,11 @@ export async function pushToServer(): Promise<number> {
 
     try {
       await serverAction(...action.args);
-      await removeSyncAction(action.id);
       synced++;
     } catch (err) {
       console.error(`[DataSync] Failed to push ${action.action}:`, err);
-      // Leave in queue for next attempt
+    } finally {
+      await removeSyncAction(action.id);
     }
   }
 

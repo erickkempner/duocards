@@ -35,6 +35,14 @@ export async function getFolder(id: number) {
 
 export async function createFolder(name: string, color: string) {
   await ensureDB();
+  // Check for existing folder with same name to prevent duplicates from sync retries
+  const existing = await client.execute({ sql: 'SELECT id FROM folders WHERE LOWER(TRIM(name)) = LOWER(TRIM(?))', args: [name] });
+  if (existing.rows.length > 0) {
+    // Update color if different, return existing ID
+    await client.execute({ sql: 'UPDATE folders SET color = ? WHERE id = ?', args: [color, existing.rows[0].id] });
+    revalidatePath('/');
+    return Number(existing.rows[0].id);
+  }
   const res = await client.execute({ sql: 'INSERT INTO folders (name, color) VALUES (?, ?) RETURNING id', args: [name, color] });
   revalidatePath('/');
   return Number(res.rows[0].id);
@@ -131,6 +139,18 @@ export async function getAllDailyQueue() {
 
 export async function createSubject(name: string, color: string, folderId: number | null = null) {
   await ensureDB();
+  // Check for existing subject with same name in same folder to prevent duplicates from sync retries
+  const existingQuery = folderId
+    ? { sql: 'SELECT id FROM subjects WHERE LOWER(TRIM(name)) = LOWER(TRIM(?)) AND folder_id = ?', args: [name, folderId] as any[] }
+    : { sql: 'SELECT id FROM subjects WHERE LOWER(TRIM(name)) = LOWER(TRIM(?)) AND folder_id IS NULL', args: [name] as any[] };
+  const existing = await client.execute(existingQuery);
+  if (existing.rows.length > 0) {
+    // Update color if different, return existing
+    await client.execute({ sql: 'UPDATE subjects SET color = ? WHERE id = ?', args: [color, existing.rows[0].id] });
+    revalidatePath('/');
+    if (folderId) revalidatePath(`/folder/${folderId}`);
+    return;
+  }
   await client.execute({ sql: 'INSERT INTO subjects (name, color, folder_id) VALUES (?, ?, ?)', args: [name, color, folderId] });
   revalidatePath('/');
   if (folderId) revalidatePath(`/folder/${folderId}`);

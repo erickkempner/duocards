@@ -35,6 +35,25 @@ export default function Home() {
   const { currentStreak, studiedToday, allSubjects, folders, totalDue } = data;
   const unassignedSubjects = allSubjects.filter((s: any) => s.folder_id === null);
 
+  // Deduplicate folders and subjects by name (keep highest ID = most recent)
+  const deduplicateByName = (items: any[]) => {
+    const seen = new Map<string, any>();
+    for (const item of items) {
+      const key = item.name.trim().toLowerCase();
+      const existing = seen.get(key);
+      if (!existing || Math.abs(item.id) < Math.abs(existing.id)) {
+        // Prefer positive IDs (server) over negative (temp), otherwise prefer higher ID
+        if (!existing || (item.id > 0 && existing.id < 0) || (item.id > 0 && existing.id > 0 && item.id > existing.id)) {
+          seen.set(key, item);
+        }
+      }
+    }
+    return Array.from(seen.values());
+  };
+
+  const uniqueFolders = deduplicateByName(folders);
+  const uniqueUnassigned = deduplicateByName(unassignedSubjects);
+
   return (
     <div className="container" style={{ paddingBottom: 90 }}>
       {/* Header */}
@@ -63,36 +82,46 @@ export default function Home() {
         </div>
       )}
 
-      {/* Folders Section */}
-      {folders.length > 0 && (
+      {/* Combined Folders and Subjects Section */}
+      {(uniqueFolders.length > 0 || uniqueUnassigned.length > 0) && (
         <div className="mb-8">
           <h2 className="mb-4 fade-in">Suas Matérias</h2>
           <div className="flex flex-col gap-4">
-            {folders.map((f: any, idx: number) => {
-              const dueCount = Number(f.due_count ?? 0);
-              const totalCards = Number(f.total_cards ?? 0);
-              const totalSubjects = Number(f.total_subjects ?? 0);
+            {[
+              ...uniqueFolders.map((f: any) => ({ ...f, isFolder: true })),
+              ...uniqueUnassigned.map((s: any) => ({ ...s, isFolder: false }))
+            ]
+            .sort((a, b) => {
+               // Sort by creation time if we had it, otherwise sort by ID desc
+               return b.id - a.id;
+            })
+            .map((item: any, idx: number) => {
+              const dueCount = Number(item.due_count ?? 0);
+              const totalCards = Number(item.total_cards ?? 0);
               const isDoneToday = totalCards > 0 && dueCount === 0;
+              const linkUrl = item.isFolder ? `/folder/${item.id}` : `/subject/${item.id}`;
 
               return (
-                <Link key={f.id} href={`/folder/${f.id}`} className="fade-in-delayed" style={{ textDecoration: 'none', animationDelay: `${idx * 0.05 + 0.1}s` }}>
-                  <div className="card card-interactive flex justify-between items-center" style={{ borderColor: f.color, borderWidth: 3 }}>
+                <Link key={`${item.isFolder ? 'f' : 's'}-${item.id}`} href={linkUrl} className="fade-in-delayed" style={{ textDecoration: 'none', animationDelay: `${idx * 0.05 + 0.1}s` }}>
+                  <div className="card card-interactive flex justify-between items-center" style={{ borderColor: item.color, borderWidth: 3 }}>
                     <div className="flex items-center gap-4">
-                      <div style={{ backgroundColor: f.color, width: 48, height: 48, borderRadius: '16px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                        {isDoneToday ? <CheckCircle2 color="white" /> : <BookOpen color="white" />}
+                      <div style={{ backgroundColor: item.color, width: 48, height: 48, borderRadius: item.isFolder ? '16px' : '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                        {isDoneToday ? <CheckCircle2 color="white" /> : (item.isFolder ? <BookOpen color="white" /> : <FolderOpen color="white" />)}
                       </div>
                       <div>
-                        <h3 style={{ margin: 0, fontSize: 18 }}>{f.name}</h3>
+                        <h3 style={{ margin: 0, fontSize: 18 }}>{item.name}</h3>
                         <p style={{ margin: 0, color: 'var(--color-text-light)', fontSize: 13 }}>
-                          {totalSubjects} pastas · {totalCards} cards {dueCount > 0 ? `· ${dueCount} para revisar` : ''}
+                          {item.isFolder ? `${Number(item.total_subjects ?? 0)} pastas · ` : ''}{totalCards} cards {dueCount > 0 ? `· ${dueCount} para revisar` : ''}
                         </p>
                       </div>
                     </div>
                     <div style={{ flexShrink: 0 }}>
                       {dueCount > 0 ? (
-                        <span style={{ color: 'var(--color-danger)', fontWeight: 800, fontSize: 14 }}>{dueCount} pendentes</span>
+                        <span className="btn btn-primary" style={{ padding: '8px 16px', fontSize: 14 }}>{item.isFolder ? `${dueCount} pendentes` : 'Estudar'}</span>
                       ) : totalCards > 0 ? (
                         <CheckCircle2 fill="var(--color-warning)" color="white" size={28} />
+                      ) : !item.isFolder ? (
+                        <span className="btn btn-outline" style={{ padding: '8px 16px', fontSize: 14 }}>Adicionar</span>
                       ) : null}
                     </div>
                   </div>
@@ -101,48 +130,6 @@ export default function Home() {
             })}
           </div>
         </div>
-      )}
-
-      {/* Unassigned Subjects Section (Legacy) */}
-      {unassignedSubjects.length > 0 && (
-        <>
-          <h2 className="mb-4 fade-in">Outras Pastas (Sem Matéria)</h2>
-          <div className="flex flex-col gap-4 mb-8">
-            {unassignedSubjects.map((s: any, idx: number) => {
-              const dueCount = Number(s.due_count ?? 0);
-              const totalCards = Number(s.total_cards ?? 0);
-              const isDoneToday = totalCards > 0 && dueCount === 0;
-
-              return (
-                <Link key={s.id} href={`/subject/${s.id}`} className="fade-in-delayed" style={{ textDecoration: 'none', animationDelay: `${idx * 0.05 + 0.1}s` }}>
-                  <div className="card card-interactive flex justify-between items-center" style={{ borderColor: s.color, borderWidth: 3 }}>
-                    <div className="flex items-center gap-4">
-                      <div style={{ backgroundColor: s.color, width: 48, height: 48, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                        {isDoneToday ? <CheckCircle2 color="white" /> : <FolderOpen color="white" />}
-                      </div>
-                      <div>
-                        <h3 style={{ margin: 0, fontSize: 18 }}>{s.name}</h3>
-                        <p style={{ margin: 0, color: 'var(--color-text-light)', fontSize: 13 }}>
-                          {totalCards} cards {dueCount > 0 ? `· ${dueCount} para revisar` : ''}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div style={{ flexShrink: 0 }}>
-                      {isDoneToday && totalCards > 0 ? (
-                        <CheckCircle2 fill="var(--color-warning)" color="white" size={28} />
-                      ) : dueCount > 0 ? (
-                        <span className="btn btn-primary" style={{ padding: '8px 16px', fontSize: 14 }}>Estudar</span>
-                      ) : (
-                        <span className="btn btn-outline" style={{ padding: '8px 16px', fontSize: 14 }}>Adicionar</span>
-                      )}
-                    </div>
-                  </div>
-                </Link>
-              );
-            })}
-          </div>
-        </>
       )}
 
       <div className="flex flex-col gap-3 fade-in-delayed" style={{ animationDelay: '0.4s' }}>
