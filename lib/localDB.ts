@@ -223,8 +223,27 @@ export async function queueSync(syncAction: SyncAction): Promise<void> {
 }
 
 export async function getPendingSyncActions(): Promise<(SyncAction & { id: number; status: string })[]> {
-  const all = await dbGetAll<SyncAction & { id: number; status: string }>('sync_queue');
-  return all.filter(a => a.status === 'pending');
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('sync_queue', 'readonly');
+    const store = tx.objectStore('sync_queue');
+    const request = store.openCursor();
+    const results: (SyncAction & { id: number; status: string })[] = [];
+
+    request.onsuccess = () => {
+      const cursor = request.result;
+      if (cursor) {
+        const value = cursor.value as SyncAction & { status: string };
+        if (value.status === 'pending') {
+          results.push({ ...value, id: cursor.key as number });
+        }
+        cursor.continue();
+      } else {
+        resolve(results);
+      }
+    };
+    request.onerror = () => reject(request.error);
+  });
 }
 
 export async function clearSyncQueue(): Promise<void> {
