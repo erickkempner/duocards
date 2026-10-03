@@ -564,8 +564,9 @@ export async function editFlashcard(id: number, frontText: string, backAnswer: s
 }
 
 export async function deleteFlashcard(id: number) {
-  await dbDelete('flashcards', id);
-  await queueSync({ action: 'deleteFlashcard', args: [id], createdAt: Date.now() });
+  const numId = Number(id);
+  await dbDelete('flashcards', numId);
+  await queueSync({ action: 'deleteFlashcard', args: [numId], createdAt: Date.now() });
 }
 
 export async function answerCard(

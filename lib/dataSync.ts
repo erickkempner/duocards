@@ -103,13 +103,24 @@ export async function pullFromServer(): Promise<boolean> {
       return items.filter((item: any) => !deletedIds.has(item.id) && !deletedIds.has(Number(item.id)));
     };
 
+    // Normalize ID fields to numbers — libsql/Turso can return integers as
+    // strings or bigints, which causes type-mismatch issues in IndexedDB keys.
+    const normalizeIds = (items: any[]) =>
+      items.map((item: any) => {
+        const out = { ...item };
+        for (const key of ['id', 'subject_id', 'topic_id', 'folder_id', 'flashcard_id']) {
+          if (out[key] != null) out[key] = Number(out[key]);
+        }
+        return out;
+      });
+
     // Replace all local data with server data (minus pending deletes)
-    await dbReplaceAll('folders', filterDeleted('folders', data.folders ?? []));
-    await dbReplaceAll('subjects', filterDeleted('subjects', data.subjects ?? []));
-    await dbReplaceAll('flashcards', filterDeleted('flashcards', data.flashcards ?? []));
-    await dbReplaceAll('topics', filterDeleted('topics', data.topics ?? []));
-    await dbReplaceAll('daily_reviews', data.daily_reviews ?? []);
-    await dbReplaceAll('study_queue', data.study_queue ?? []);
+    await dbReplaceAll('folders', normalizeIds(filterDeleted('folders', data.folders ?? [])));
+    await dbReplaceAll('subjects', normalizeIds(filterDeleted('subjects', data.subjects ?? [])));
+    await dbReplaceAll('flashcards', normalizeIds(filterDeleted('flashcards', data.flashcards ?? [])));
+    await dbReplaceAll('topics', normalizeIds(filterDeleted('topics', data.topics ?? [])));
+    await dbReplaceAll('daily_reviews', normalizeIds(data.daily_reviews ?? []));
+    await dbReplaceAll('study_queue', normalizeIds(data.study_queue ?? []));
 
     if (data.user_stats) {
       await dbPut('user_stats', { ...data.user_stats, id: Number(data.user_stats.id) });

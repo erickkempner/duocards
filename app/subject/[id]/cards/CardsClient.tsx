@@ -42,19 +42,30 @@ export default function CardsClient({
 
   const handleSave = async (id: number) => {
     setLoading(true);
-    await editFlashcard(id, editFront, editBack, editTopicId);
-    const topicName = editTopicId ? topics.find(t => t.id === editTopicId)?.name ?? null : null;
-    setCards(prev => prev.map(c => c.id === id ? { ...c, front_text: editFront, back_answer: editBack, topic_id: editTopicId, topic_name: topicName } : c));
-    setEditingId(null);
-    setLoading(false);
-    onReload?.();
+    try {
+      await editFlashcard(id, editFront, editBack, editTopicId);
+      const topicName = editTopicId ? topics.find(t => t.id === editTopicId)?.name ?? null : null;
+      setCards(prev => prev.map(c => Number(c.id) === Number(id) ? { ...c, front_text: editFront, back_answer: editBack, topic_id: editTopicId, topic_name: topicName } : c));
+      setEditingId(null);
+      onReload?.();
+    } catch (err) {
+      console.error('[CardsClient] Failed to save:', err);
+      alert('Erro ao salvar flashcard.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleDelete = async (id: number) => {
     if (confirm('Apagar este flashcard permanentemente?')) {
-      await deleteFlashcard(id);
-      setCards(prev => prev.filter(c => c.id !== id));
-      onReload?.();
+      try {
+        await deleteFlashcard(id);
+        setCards(prev => prev.filter(c => Number(c.id) !== Number(id)));
+        onReload?.();
+      } catch (err) {
+        console.error('[CardsClient] Failed to delete:', err);
+        alert('Erro ao apagar flashcard.');
+      }
     }
   };
 
