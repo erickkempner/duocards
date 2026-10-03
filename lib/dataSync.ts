@@ -3,6 +3,7 @@ import {
   dbReplaceAll, dbPut,
   getPendingSyncActions, removeSyncAction,
   setLastSyncTime, getLastSyncTime,
+  getTempIdMap, saveTempIdMap
 } from './localDB';
 
 // Server actions — imported dynamically to avoid bundling server code
@@ -145,6 +146,9 @@ export async function pushToServer(): Promise<number> {
 
   console.log(`[DataSync] Pushing ${pending.length} queued actions...`);
   let synced = 0;
+  
+  // Get the current temp ID map
+  const tempIdMap = await getTempIdMap();
 
   for (const action of pending) {
     const serverAction = SERVER_ACTIONS[action.action];
@@ -155,7 +159,45 @@ export async function pushToServer(): Promise<number> {
     }
 
     try {
-      await serverAction(...action.args);
+      // Deeply resolve any temp IDs in action.args
+      const resolveArgs = (obj: any): any => {
+        if (Array.isArray(obj)) {
+          return obj.map(resolveArgs);
+        } else if (obj !== null && typeof obj === 'object') {
+          const newObj: any = {};
+          for (const key in obj) {
+            newObj[key] = resolveArgs(obj[key]);
+          }
+          return newObj;
+        } else if (typeof obj === 'number' && obj < 0) {
+          // It's a temp ID, resolve it if possible
+          return tempIdMap.has(obj) ? tempIdMap.get(obj) : obj;
+        }
+        return obj;
+      };
+
+      const resolvedArgs = resolveArgs(action.args);
+
+      const returnedId = await serverAction(...resolvedArgs);
+      
+      // Save ID mapping if action creates new item(s)
+      let mapUpdated = false;
+      if (action.tempId !== undefined && typeof returnedId === 'number') {
+        tempIdMap.set(action.tempId, returnedId);
+        mapUpdated = true;
+      }
+      if (action.tempIds !== undefined && Array.isArray(returnedId)) {
+        action.tempIds.forEach((tempId, index) => {
+          if (typeof returnedId[index] === 'number') {
+            tempIdMap.set(tempId, returnedId[index]);
+            mapUpdated = true;
+          }
+        });
+      }
+      if (mapUpdated) {
+        await saveTempIdMap(tempIdMap);
+      }
+
       await removeSyncAction(action.id);
       synced++;
     } catch (err) {

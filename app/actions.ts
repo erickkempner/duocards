@@ -149,11 +149,12 @@ export async function createSubject(name: string, color: string, folderId: numbe
     await client.execute({ sql: 'UPDATE subjects SET color = ? WHERE id = ?', args: [color, existing.rows[0].id] });
     revalidatePath('/');
     if (folderId) revalidatePath(`/folder/${folderId}`);
-    return;
+    return Number(existing.rows[0].id);
   }
-  await client.execute({ sql: 'INSERT INTO subjects (name, color, folder_id) VALUES (?, ?, ?)', args: [name, color, folderId] });
+  const res = await client.execute({ sql: 'INSERT INTO subjects (name, color, folder_id) VALUES (?, ?, ?) RETURNING id', args: [name, color, folderId] });
   revalidatePath('/');
   if (folderId) revalidatePath(`/folder/${folderId}`);
+  return Number(res.rows[0].id);
 }
 
 export async function editSubject(id: number, name: string, color: string, folderId: number | null = null) {
@@ -213,8 +214,9 @@ export async function getSubject(id: number) {
 
 export async function createTopic(subjectId: number, name: string) {
   await ensureDB();
-  await client.execute({ sql: 'INSERT INTO topics (subject_id, name) VALUES (?, ?)', args: [subjectId, name] });
+  const res = await client.execute({ sql: 'INSERT INTO topics (subject_id, name) VALUES (?, ?) RETURNING id', args: [subjectId, name] });
   revalidatePath(`/subject/${subjectId}`);
+  return Number(res.rows[0].id);
 }
 
 export async function editTopic(id: number, name: string) {
@@ -259,12 +261,13 @@ export async function getTopics(subjectId: number) {
 export async function createFlashcard(subjectId: number, frontText: string, frontImageBase64: string, backAnswer: string, topicId: number | null = null) {
   await ensureDB();
   const today = new Date().toISOString().split('T')[0];
-  await client.execute({
-    sql: 'INSERT INTO flashcards (subject_id, topic_id, front_text, front_image, back_answer, due_date, interval, ease_factor, repetitions, card_type) VALUES (?, ?, ?, ?, ?, ?, 0, 2.5, 0, ?)',
+  const res = await client.execute({
+    sql: 'INSERT INTO flashcards (subject_id, topic_id, front_text, front_image, back_answer, due_date, interval, ease_factor, repetitions, card_type) VALUES (?, ?, ?, ?, ?, ?, 0, 2.5, 0, ?) RETURNING id',
     args: [subjectId, topicId, frontText, frontImageBase64, backAnswer, today, 'basic'],
   });
   revalidatePath(`/subject/${subjectId}`);
   revalidatePath('/');
+  return Number(res.rows[0].id);
 }
 
 export async function createClozeFlashcards(subjectId: number, text: string, imageBase64: string, topicId: number | null = null) {
@@ -278,6 +281,7 @@ export async function createClozeFlashcards(subjectId: number, text: string, ima
     throw new Error('Nenhuma lacuna encontrada. Use {{palavra}} para criar omissões.');
   }
 
+  const ids: number[] = [];
   for (let i = 0; i < matches.length; i++) {
     const targetMatch = matches[i];
     
@@ -291,14 +295,16 @@ export async function createClozeFlashcards(subjectId: number, text: string, ima
     backAnswer = backAnswer.substring(0, targetMatch.index) + `[[${targetMatch[1]}]]` + backAnswer.substring(targetMatch.index! + targetMatch[0].length);
     backAnswer = backAnswer.replace(/\{\{(.*?)\}\}/g, '$1');
 
-    await client.execute({
-      sql: 'INSERT INTO flashcards (subject_id, topic_id, front_text, front_image, back_answer, due_date, interval, ease_factor, repetitions, card_type) VALUES (?, ?, ?, ?, ?, ?, 0, 2.5, 0, ?)',
+    const res = await client.execute({
+      sql: 'INSERT INTO flashcards (subject_id, topic_id, front_text, front_image, back_answer, due_date, interval, ease_factor, repetitions, card_type) VALUES (?, ?, ?, ?, ?, ?, 0, 2.5, 0, ?) RETURNING id',
       args: [subjectId, topicId, frontText, imageBase64, backAnswer, today, 'cloze'],
     });
+    ids.push(Number(res.rows[0].id));
   }
   
   revalidatePath(`/subject/${subjectId}`);
   revalidatePath('/');
+  return ids;
 }
 
 export async function createMultipleChoiceFlashcard(
@@ -322,12 +328,13 @@ export async function createMultipleChoiceFlashcard(
 
   const optionsJson = JSON.stringify(allOptions);
 
-  await client.execute({
-    sql: 'INSERT INTO flashcards (subject_id, topic_id, front_text, front_image, back_answer, options, explanation, due_date, interval, ease_factor, repetitions, card_type) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 2.5, 0, ?)',
+  const res = await client.execute({
+    sql: 'INSERT INTO flashcards (subject_id, topic_id, front_text, front_image, back_answer, options, explanation, due_date, interval, ease_factor, repetitions, card_type) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 2.5, 0, ?) RETURNING id',
     args: [subjectId, topicId, question, imageBase64, correctAnswer, optionsJson, explanation.trim() || null, today, 'multiple_choice'],
   });
   revalidatePath(`/subject/${subjectId}`);
   revalidatePath('/');
+  return Number(res.rows[0].id);
 }
 
 // Returns cards due today (from SM-2 schedule) + "Again" re-queue for this session

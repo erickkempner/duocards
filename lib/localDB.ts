@@ -215,11 +215,19 @@ export type SyncAction = {
   action: string;
   args: unknown[];
   tempId?: number;       // local temp ID if a creation
+  tempIds?: number[];    // local temp IDs when one action creates several rows (cloze)
   createdAt: number;     // timestamp
 };
 
+export const SYNC_REQUEST_EVENT = 'duocards-sync';
+
 export async function queueSync(syncAction: SyncAction): Promise<void> {
   await dbAdd('sync_queue', { ...syncAction, status: 'pending' });
+  // Ask the DataSync component to push soon, so changes don't sit only in
+  // this browser's storage (where they can be lost) for minutes.
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event(SYNC_REQUEST_EVENT));
+  }
 }
 
 export async function getPendingSyncActions(): Promise<(SyncAction & { id: number; status: string })[]> {
@@ -263,6 +271,28 @@ export async function getLastSyncTime(): Promise<number> {
 
 export async function setLastSyncTime(time: number): Promise<void> {
   await dbPut('meta', { key: 'lastSyncTime', value: time });
+}
+
+// ─── Temp ID → Server ID map ────────────────────────────────────────
+// When an item created offline (negative temp ID) reaches the server, we
+// record its real ID so later queued actions that still reference the temp
+// ID (e.g. a flashcard created inside a just-created topic) can be fixed
+// before being sent. Temp IDs share one counter, so one map covers all stores.
+
+export async function getTempIdMap(): Promise<Map<number, number>> {
+  const meta = await dbGet<{ key: string; value: [number, number][] }>('meta', 'tempIdMap');
+  return new Map(meta?.value ?? []);
+}
+
+export async function saveTempIdMap(map: Map<number, number>): Promise<void> {
+  await dbPut('meta', { key: 'tempIdMap', value: Array.from(map.entries()) });
+}
+
+/** Returns the server ID for a temp ID if it has already been synced. */
+export async function resolveTempId(id: number): Promise<number | null> {
+  if (!(id < 0)) return null;
+  const map = await getTempIdMap();
+  return map.get(id) ?? null;
 }
 
 // ─── Utility ────────────────────────────────────────────────────────

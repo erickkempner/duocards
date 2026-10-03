@@ -470,6 +470,8 @@ export async function createClozeFlashcards(
     throw new Error('Nenhuma lacuna encontrada. Use {{palavra}} para criar omissões.');
   }
 
+  const tempIds: number[] = [];
+
   for (let i = 0; i < matches.length; i++) {
     const targetMatch = matches[i];
     let frontText = text;
@@ -481,6 +483,7 @@ export async function createClozeFlashcards(
     backAnswer = backAnswer.replace(/\{\{(.*?)\}\}/g, '$1');
 
     const id = await getNextTempId();
+    tempIds.push(id);
     await dbPut('flashcards', {
       id,
       subject_id: subjectId,
@@ -505,6 +508,7 @@ export async function createClozeFlashcards(
   await queueSync({
     action: 'createClozeFlashcards',
     args: [subjectId, text, imageBase64, topicId],
+    tempIds,
     createdAt: Date.now(),
   });
 }
