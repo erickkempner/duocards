@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { getSubject, getFlashcards, getTopics } from '@/lib/localActions';
 import CardsClient from './CardsClient';
@@ -17,22 +17,23 @@ export default function CardsPage() {
   } | null>(null);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    async function load() {
-      const subject = await getSubject(subjectId);
-      if (!subject) {
-        router.replace('/');
-        return;
-      }
-      const [flashcards, topics] = await Promise.all([
-        getFlashcards(subjectId),
-        getTopics(subjectId),
-      ]);
-      setData({ subjectName: subject.name, flashcards, topics });
-      setLoading(false);
+  const load = useCallback(async () => {
+    const subject = await getSubject(subjectId);
+    if (!subject) {
+      router.replace('/');
+      return;
     }
-    load();
+    const [flashcards, topics] = await Promise.all([
+      getFlashcards(subjectId),
+      getTopics(subjectId),
+    ]);
+    setData({ subjectName: subject.name, flashcards, topics });
+    setLoading(false);
   }, [subjectId, router]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
 
   if (loading || !data) {
     return (
@@ -50,6 +51,7 @@ export default function CardsPage() {
       subjectName={data.subjectName}
       flashcards={data.flashcards}
       topics={data.topics}
+      onReload={load}
     />
   );
 }

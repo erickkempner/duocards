@@ -77,11 +77,37 @@ export async function pullFromServer(): Promise<boolean> {
 
     const data = await res.json();
 
-    // Replace all local data with server data
-    await dbReplaceAll('folders', data.folders ?? []);
-    await dbReplaceAll('subjects', data.subjects ?? []);
-    await dbReplaceAll('flashcards', data.flashcards ?? []);
-    await dbReplaceAll('topics', data.topics ?? []);
+    // Check for pending deletes so we don't restore locally-deleted items
+    const pending = await getPendingSyncActions();
+    const pendingDeletes = new Map<string, Set<unknown>>();
+    for (const action of pending) {
+      if (action.action.startsWith('delete') && action.args.length > 0) {
+        // Map action name to store name
+        const storeMap: Record<string, string> = {
+          deleteFolder: 'folders',
+          deleteSubject: 'subjects',
+          deleteFlashcard: 'flashcards',
+          deleteTopic: 'topics',
+        };
+        const store = storeMap[action.action];
+        if (store) {
+          if (!pendingDeletes.has(store)) pendingDeletes.set(store, new Set());
+          pendingDeletes.get(store)!.add(action.args[0]);
+        }
+      }
+    }
+
+    const filterDeleted = (storeName: string, items: any[]) => {
+      const deletedIds = pendingDeletes.get(storeName);
+      if (!deletedIds || deletedIds.size === 0) return items;
+      return items.filter((item: any) => !deletedIds.has(item.id) && !deletedIds.has(Number(item.id)));
+    };
+
+    // Replace all local data with server data (minus pending deletes)
+    await dbReplaceAll('folders', filterDeleted('folders', data.folders ?? []));
+    await dbReplaceAll('subjects', filterDeleted('subjects', data.subjects ?? []));
+    await dbReplaceAll('flashcards', filterDeleted('flashcards', data.flashcards ?? []));
+    await dbReplaceAll('topics', filterDeleted('topics', data.topics ?? []));
     await dbReplaceAll('daily_reviews', data.daily_reviews ?? []);
     await dbReplaceAll('study_queue', data.study_queue ?? []);
 
@@ -119,11 +145,11 @@ export async function pushToServer(): Promise<number> {
 
     try {
       await serverAction(...action.args);
+      await removeSyncAction(action.id);
       synced++;
     } catch (err) {
       console.error(`[DataSync] Failed to push ${action.action}:`, err);
-    } finally {
-      await removeSyncAction(action.id);
+      // Keep the action in the queue so it can be retried on next sync
     }
   }
 

@@ -2,7 +2,6 @@
 
 import { useState } from 'react';
 import { editFlashcard, deleteFlashcard } from '@/lib/localActions';
-import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { ArrowLeft, Trash2, Save, X, Edit, Tag } from 'lucide-react';
 import FormattingTextarea from '@/app/components/FormattingTextarea';
@@ -13,15 +12,17 @@ type Card = { id: number; front_text: string; back_answer: string; topic_id: num
 export default function CardsClient({
   subjectId,
   subjectName,
-  flashcards,
-  topics
+  flashcards: initialFlashcards,
+  topics,
+  onReload
 }: {
   subjectId: number;
   subjectName: string;
   flashcards: Card[];
   topics: Topic[];
+  onReload?: () => void;
 }) {
-  const router = useRouter();
+  const [cards, setCards] = useState<Card[]>(initialFlashcards);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editFront, setEditFront] = useState('');
   const [editBack, setEditBack] = useState('');
@@ -42,15 +43,18 @@ export default function CardsClient({
   const handleSave = async (id: number) => {
     setLoading(true);
     await editFlashcard(id, editFront, editBack, editTopicId);
+    const topicName = editTopicId ? topics.find(t => t.id === editTopicId)?.name ?? null : null;
+    setCards(prev => prev.map(c => c.id === id ? { ...c, front_text: editFront, back_answer: editBack, topic_id: editTopicId, topic_name: topicName } : c));
     setEditingId(null);
     setLoading(false);
-    router.refresh();
+    onReload?.();
   };
 
   const handleDelete = async (id: number) => {
     if (confirm('Apagar este flashcard permanentemente?')) {
       await deleteFlashcard(id);
-      router.refresh();
+      setCards(prev => prev.filter(c => c.id !== id));
+      onReload?.();
     }
   };
 
@@ -59,7 +63,7 @@ export default function CardsClient({
   const noTopic: Card[] = [];
   const topicMap = new Map<number, Card[]>();
 
-  for (const card of flashcards) {
+  for (const card of cards) {
     if (card.topic_id) {
       if (!topicMap.has(card.topic_id)) topicMap.set(card.topic_id, []);
       topicMap.get(card.topic_id)!.push(card);
@@ -72,9 +76,9 @@ export default function CardsClient({
     grouped.push({ topic: null, topicId: null, cards: noTopic });
   }
   for (const t of topics) {
-    const cards = topicMap.get(t.id) || [];
-    if (cards.length > 0) {
-      grouped.push({ topic: t.name, topicId: t.id, cards });
+    const topicCards = topicMap.get(t.id) || [];
+    if (topicCards.length > 0) {
+      grouped.push({ topic: t.name, topicId: t.id, cards: topicCards });
     }
   }
 
@@ -85,9 +89,9 @@ export default function CardsClient({
       </Link>
 
       <h1 className="mb-2">{subjectName}</h1>
-      <p style={{ color: 'var(--color-text-light)', marginBottom: 24 }}>{flashcards.length} flashcards</p>
+      <p style={{ color: 'var(--color-text-light)', marginBottom: 24 }}>{cards.length} flashcards</p>
 
-      {flashcards.length === 0 && (
+      {cards.length === 0 && (
         <div className="card text-center" style={{ padding: 40 }}>
           <p style={{ color: 'var(--color-text-light)' }}>Nenhum flashcard criado ainda.</p>
         </div>
