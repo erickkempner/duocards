@@ -47,7 +47,6 @@ export default function CardsClient({
       const topicName = editTopicId ? topics.find(t => t.id === editTopicId)?.name ?? null : null;
       setCards(prev => prev.map(c => Number(c.id) === Number(id) ? { ...c, front_text: editFront, back_answer: editBack, topic_id: editTopicId, topic_name: topicName } : c));
       setEditingId(null);
-      onReload?.();
     } catch (err) {
       console.error('[CardsClient] Failed to save:', err);
       alert('Erro ao salvar flashcard.');
@@ -61,7 +60,6 @@ export default function CardsClient({
       try {
         await deleteFlashcard(id);
         setCards(prev => prev.filter(c => Number(c.id) !== Number(id)));
-        onReload?.();
       } catch (err) {
         console.error('[CardsClient] Failed to delete:', err);
         alert('Erro ao apagar flashcard.');
@@ -108,8 +106,8 @@ export default function CardsClient({
         </div>
       )}
 
-      {grouped.map((group, gi) => (
-        <div key={gi} style={{ marginBottom: 32 }}>
+      {grouped.map((group) => (
+        <div key={group.topicId ?? 'no-topic'} style={{ marginBottom: 32 }}>
           <div className="flex items-center gap-2 mb-3">
             <Tag size={16} color="var(--color-text-light)" />
             <h3 style={{ margin: 0, fontSize: 14, color: 'var(--color-text-light)', textTransform: 'uppercase', letterSpacing: 1 }}>
