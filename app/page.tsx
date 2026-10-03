@@ -117,7 +117,7 @@ export default function Home() {
                     </div>
                     <div style={{ flexShrink: 0 }}>
                       {dueCount > 0 ? (
-                        <span className="btn btn-primary" style={{ padding: '8px 16px', fontSize: 14 }}>{item.isFolder ? `${dueCount} pendentes` : 'Estudar'}</span>
+                        <span className="btn btn-primary" style={{ padding: '8px 16px', fontSize: 14 }}>Estudar</span>
                       ) : totalCards > 0 ? (
                         <CheckCircle2 fill="var(--color-warning)" color="white" size={28} />
                       ) : !item.isFolder ? (
