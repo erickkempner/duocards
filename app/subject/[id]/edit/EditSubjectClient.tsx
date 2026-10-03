@@ -17,7 +17,7 @@ type Card = { id: number; front_text: string; back_answer: string; topic_id: num
 type Folder = { id: number; name: string; color: string };
 
 export default function EditSubjectClient({ 
-  subjectId, initialName, initialColor, initialFolderId, flashcards, topics, folders
+  subjectId, initialName, initialColor, initialFolderId, flashcards: initialFlashcards, topics: initialTopics, folders
 }: {
   subjectId: number;
   initialName: string;
@@ -27,6 +27,10 @@ export default function EditSubjectClient({
   topics: Topic[];
   folders: Folder[];
 }) {
+  // Data comes from IndexedDB (client-side), so router.refresh() does not
+  // reload it. Keep it in local state and update it after each mutation.
+  const [flashcards, setFlashcards] = useState<Card[]>(initialFlashcards);
+  const [topics, setTopics] = useState<Topic[]>(initialTopics);
   const [name, setName] = useState(initialName);
   const [color, setColor] = useState(initialColor);
   const [folderId, setFolderId] = useState<number | null>(initialFolderId);
@@ -72,16 +76,29 @@ export default function EditSubjectClient({
 
   const handleCardSave = async (id: number) => {
     setCardLoading(true);
-    await editFlashcard(id, editFront, editBack, editTopicId);
-    setEditingId(null);
-    setCardLoading(false);
-    router.refresh();
+    try {
+      await editFlashcard(id, editFront, editBack, editTopicId);
+      const topicName = editTopicId ? topics.find(t => Number(t.id) === Number(editTopicId))?.name ?? null : null;
+      setFlashcards(prev => prev.map(c => Number(c.id) === Number(id)
+        ? { ...c, front_text: editFront, back_answer: editBack, topic_id: editTopicId, topic_name: topicName }
+        : c));
+      setEditingId(null);
+    } catch (err) {
+      console.error('[EditSubject] Failed to save card:', err);
+      alert('Erro ao salvar flashcard.');
+    } finally {
+      setCardLoading(false);
+    }
   };
 
   const handleCardDelete = async (id: number) => {
-    if (confirm('Apagar este flashcard permanentemente?')) {
+    if (!confirm('Apagar este flashcard permanentemente?')) return;
+    try {
       await deleteFlashcard(id);
-      router.refresh();
+      setFlashcards(prev => prev.filter(c => Number(c.id) !== Number(id)));
+    } catch (err) {
+      console.error('[EditSubject] Failed to delete card:', err);
+      alert('Erro ao apagar flashcard.');
     }
   };
 
@@ -92,18 +109,31 @@ export default function EditSubjectClient({
   };
 
   const handleTopicSave = async (id: number) => {
-    if (!editTopicName.trim()) return;
+    const newName = editTopicName.trim();
+    if (!newName) return;
     setTopicLoading(true);
-    await editTopic(id, editTopicName.trim());
-    setEditingTopicId(null);
-    setTopicLoading(false);
-    router.refresh();
+    try {
+      await editTopic(id, newName);
+      setTopics(prev => prev.map(t => Number(t.id) === Number(id) ? { ...t, name: newName } : t));
+      setFlashcards(prev => prev.map(c => Number(c.topic_id) === Number(id) ? { ...c, topic_name: newName } : c));
+      setEditingTopicId(null);
+    } catch (err) {
+      console.error('[EditSubject] Failed to save topic:', err);
+      alert('Erro ao salvar assunto.');
+    } finally {
+      setTopicLoading(false);
+    }
   };
 
   const handleTopicDelete = async (id: number) => {
-    if (confirm('Apagar este assunto? Os flashcards não serão apagados, apenas perderão o assunto.')) {
+    if (!confirm('Apagar este assunto? Os flashcards não serão apagados, apenas perderão o assunto.')) return;
+    try {
       await deleteTopic(id);
-      router.refresh();
+      setTopics(prev => prev.filter(t => Number(t.id) !== Number(id)));
+      setFlashcards(prev => prev.map(c => Number(c.topic_id) === Number(id) ? { ...c, topic_id: null, topic_name: null } : c));
+    } catch (err) {
+      console.error('[EditSubject] Failed to delete topic:', err);
+      alert('Erro ao apagar assunto.');
     }
   };
 
