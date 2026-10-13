@@ -4,6 +4,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { getSubject, getDailyQueue, getSubjectStats, getTopics, createTopic } from '@/lib/localActions';
 import Link from 'next/link';
 import { ArrowLeft, Play, Plus, BookOpen, CalendarCheck, Sparkles, Edit, FolderOpen } from 'lucide-react';
+import ImportJsonModal from '@/app/components/ImportJsonModal';
 
 export default function SubjectPage() {
   const params = useParams();
@@ -17,24 +18,25 @@ export default function SubjectPage() {
   const [loading, setLoading] = useState(true);
   const [topicName, setTopicName] = useState('');
 
-  useEffect(() => {
-    async function load() {
-      const s = await getSubject(subjectId);
-      if (!s) {
-        router.push('/');
-        return;
-      }
-      setSubject(s);
-      
-      const q = await getDailyQueue(subjectId);
-      const st = await getSubjectStats(subjectId);
-      const ts = await getTopics(subjectId);
-      
-      setQueue(q);
-      setStats(st);
-      setTopics(ts);
-      setLoading(false);
+  const load = async () => {
+    const s = await getSubject(subjectId);
+    if (!s) {
+      router.push('/');
+      return;
     }
+    setSubject(s);
+    
+    const q = await getDailyQueue(subjectId);
+    const st = await getSubjectStats(subjectId);
+    const ts = await getTopics(subjectId);
+    
+    setQueue(q);
+    setStats(st);
+    setTopics(ts);
+    setLoading(false);
+  };
+
+  useEffect(() => {
     load();
   }, [subjectId, router]);
 
@@ -118,6 +120,14 @@ export default function SubjectPage() {
         <Link href={`/subject/${subjectId}/new-card`} className="btn btn-outline w-full" style={{ padding: 14, fontSize: 16 }}>
           <Plus size={20} /> ADICIONAR FLASHCARD
         </Link>
+
+        {/* Import JSON - Desktop only */}
+        <ImportJsonModal 
+          subjectId={subjectId}
+          topics={topics}
+          onImportComplete={load}
+          buttonLabel="📋 IMPORTAR QUESTÕES DO GEMINI"
+        />
       </div>
 
       {/* Tópicos / Submatérias */}

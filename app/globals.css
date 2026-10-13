@@ -262,3 +262,15 @@ input:focus, textarea:focus, select:focus {
 }
 .fade-in { animation: fadeIn 0.4s ease-out forwards; }
 .fade-in-delayed { animation: fadeIn 0.4s ease-out 0.15s forwards; opacity: 0; }
+
+/* Responsive utility classes */
+@media (max-width: 767px) {
+  .desktop-only {
+    display: none !important;
+  }
+}
+@media (min-width: 768px) {
+  .mobile-only {
+    display: none !important;
+  }
+}

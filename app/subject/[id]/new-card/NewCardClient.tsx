@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { ArrowLeft, Image as ImageIcon, Plus, Trash2 } from 'lucide-react';
 import FormattingTextarea from '@/app/components/FormattingTextarea';
+import ImportJsonModal from '@/app/components/ImportJsonModal';
 
 type Topic = { id: number; name: string };
 
@@ -169,6 +170,14 @@ export default function NewCardClient({
           QUIZ
         </button>
       </div>
+
+      {/* Import JSON - Desktop only */}
+      <ImportJsonModal 
+        subjectId={subjectId}
+        topicId={topicId}
+        topics={topics}
+        onImportComplete={() => router.push(`/subject/${subjectId}`)}
+      />
 
       <form onSubmit={handleSave} className="flex flex-col gap-6">
         
