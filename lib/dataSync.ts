@@ -123,7 +123,7 @@ export async function pullFromServer(): Promise<boolean> {
     };
 
     // Replace all local data with server data (preserving pending creates and minus pending deletes)
-    await dbReplaceAll('folders', await mergeWithPending('folders', normalizeIds(filterDeleted('folders', data.folders ?? []))));
+    await dbReplaceAll('folders', []);
     await dbReplaceAll('subjects', await mergeWithPending('subjects', normalizeIds(filterDeleted('subjects', data.subjects ?? []))));
     await dbReplaceAll('flashcards', await mergeWithPending('flashcards', normalizeIds(filterDeleted('flashcards', data.flashcards ?? []))));
     await dbReplaceAll('topics', await mergeWithPending('topics', normalizeIds(filterDeleted('topics', data.topics ?? []))));

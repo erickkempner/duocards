@@ -81,7 +81,7 @@ export default function SubjectPage() {
 
   return (
     <div className="container fade-in" style={{ paddingBottom: 90 }}>
-      <Link href={subject.folder_id ? `/folder/${subject.folder_id}` : "/"} className="flex items-center gap-2 mb-8" style={{ color: 'var(--color-text-light)', textDecoration: 'none', fontWeight: 700 }}>
+      <Link href="/" className="flex items-center gap-2 mb-8" style={{ color: 'var(--color-text-light)', textDecoration: 'none', fontWeight: 700 }}>
         <ArrowLeft size={20} /> Voltar
       </Link>
 
@@ -93,7 +93,7 @@ export default function SubjectPage() {
         </Link>
 
         <div style={{ backgroundColor: subject.color, width: 80, height: 80, borderRadius: '50%', marginBottom: 16, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <FolderOpen color="white" size={36} />
+          <BookOpen color="white" size={36} />
         </div>
         <h1 style={{ fontSize: 32 }}>{subject.name}</h1>
         <p style={{ color: 'var(--color-text-light)' }}>
@@ -207,7 +207,7 @@ export default function SubjectPage() {
           })}
           {topics.length === 0 && generalCardsCount === 0 && (
             <p style={{ color: 'var(--color-text-light)', textAlign: 'center', margin: '16px 0' }}>
-              Nenhum assunto criado ainda. Crie um assunto abaixo ou adicione cards na pasta Geral.
+              Nenhum assunto criado ainda. Crie um assunto abaixo ou adicione cards em Geral.
             </p>
           )}
         </div>

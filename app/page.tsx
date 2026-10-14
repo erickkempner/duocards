@@ -1,8 +1,9 @@
 'use client';
+
 import { useState, useEffect } from 'react';
-import { getSubjects, getStreakData, getAllDueCount, getFolders } from "@/lib/localActions";
+import { getSubjects, getStreakData, getAllDueCount } from "@/lib/localActions";
 import Link from "next/link";
-import { Flame, Plus, CheckCircle2, BookOpen, Play, FolderOpen } from "lucide-react";
+import { Flame, Plus, CheckCircle2, BookOpen, Play } from "lucide-react";
 import NotificationBell from "./components/NotificationBell";
 import BackupManager from "./components/BackupManager";
 
@@ -12,16 +13,21 @@ export default function Home() {
 
   useEffect(() => {
     async function load() {
-      const [{ currentStreak, studiedToday }, allSubjects, folders, totalDue] = await Promise.all([
+      const [{ currentStreak, studiedToday }, allSubjects, totalDue] = await Promise.all([
         getStreakData(),
         getSubjects(),
-        getFolders(),
         getAllDueCount()
       ]);
-      setData({ currentStreak, studiedToday, allSubjects, folders, totalDue });
+      setData({ currentStreak, studiedToday, allSubjects, totalDue });
       setLoading(false);
     }
     load();
+
+    const handleReload = () => load();
+    window.addEventListener('duocards-cards-changed', handleReload);
+    return () => {
+      window.removeEventListener('duocards-cards-changed', handleReload);
+    };
   }, []);
 
   if (loading) return (
@@ -32,10 +38,9 @@ export default function Home() {
     </div>
   );
 
-  const { currentStreak, studiedToday, allSubjects, folders, totalDue } = data;
-  const unassignedSubjects = allSubjects.filter((s: any) => s.folder_id === null);
+  const { currentStreak, studiedToday, allSubjects, totalDue } = data;
 
-  // Deduplicate folders and subjects by name (keep highest ID = most recent)
+  // Deduplicate subjects by name (keep highest ID = most recent)
   const deduplicateByName = (items: any[]) => {
     const seen = new Map<string, any>();
     for (const item of items) {
@@ -51,8 +56,7 @@ export default function Home() {
     return Array.from(seen.values());
   };
 
-  const uniqueFolders = deduplicateByName(folders);
-  const uniqueUnassigned = deduplicateByName(unassignedSubjects);
+  const uniqueSubjects = deduplicateByName(allSubjects);
 
   return (
     <div className="container" style={{ paddingBottom: 90 }}>
@@ -82,58 +86,56 @@ export default function Home() {
         </div>
       )}
 
-      {/* Combined Folders and Subjects Section */}
-      {(uniqueFolders.length > 0 || uniqueUnassigned.length > 0) && (
+      {/* Subjects Section */}
+      {uniqueSubjects.length > 0 ? (
         <div className="mb-8">
           <h2 className="mb-4 fade-in">Suas Matérias</h2>
           <div className="flex flex-col gap-4">
-            {[
-              ...uniqueFolders.map((f: any) => ({ ...f, isFolder: true })),
-              ...uniqueUnassigned.map((s: any) => ({ ...s, isFolder: false }))
-            ]
-            .sort((a, b) => {
-               // Sort by creation time if we had it, otherwise sort by ID desc
-               return b.id - a.id;
-            })
-            .map((item: any, idx: number) => {
-              const dueCount = Number(item.due_count ?? 0);
-              const totalCards = Number(item.total_cards ?? 0);
-              const isDoneToday = totalCards > 0 && dueCount === 0;
-              const linkUrl = item.isFolder ? `/folder/${item.id}` : `/subject/${item.id}`;
+            {uniqueSubjects
+              .sort((a, b) => b.id - a.id)
+              .map((item: any, idx: number) => {
+                const dueCount = Number(item.due_count ?? 0);
+                const totalCards = Number(item.total_cards ?? 0);
+                const isDoneToday = totalCards > 0 && dueCount === 0;
 
-              return (
-                <Link key={`${item.isFolder ? 'f' : 's'}-${item.id}`} href={linkUrl} className="fade-in-delayed" style={{ textDecoration: 'none', animationDelay: `${idx * 0.05 + 0.1}s` }}>
-                  <div className="card card-interactive flex justify-between items-center" style={{ borderColor: item.color, borderWidth: 3 }}>
-                    <div className="flex items-center gap-4">
-                      <div style={{ backgroundColor: item.color, width: 48, height: 48, borderRadius: item.isFolder ? '16px' : '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                        {isDoneToday ? <CheckCircle2 color="white" /> : (item.isFolder ? <BookOpen color="white" /> : <FolderOpen color="white" />)}
+                return (
+                  <Link key={`s-${item.id}`} href={`/subject/${item.id}`} className="fade-in-delayed" style={{ textDecoration: 'none', animationDelay: `${idx * 0.05 + 0.1}s` }}>
+                    <div className="card card-interactive flex justify-between items-center" style={{ borderColor: item.color, borderWidth: 3 }}>
+                      <div className="flex items-center gap-4">
+                        <div style={{ backgroundColor: item.color, width: 48, height: 48, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                          {isDoneToday ? <CheckCircle2 color="white" /> : <BookOpen color="white" />}
+                        </div>
+                        <div>
+                          <h3 style={{ margin: 0, fontSize: 18 }}>{item.name}</h3>
+                          <p style={{ margin: 0, color: 'var(--color-text-light)', fontSize: 13 }}>
+                            {totalCards} {totalCards === 1 ? 'card' : 'cards'} {dueCount > 0 ? `· ${dueCount} para revisar` : ''}
+                          </p>
+                        </div>
                       </div>
-                      <div>
-                        <h3 style={{ margin: 0, fontSize: 18 }}>{item.name}</h3>
-                        <p style={{ margin: 0, color: 'var(--color-text-light)', fontSize: 13 }}>
-                          {item.isFolder ? `${Number(item.total_subjects ?? 0)} pastas · ` : ''}{totalCards} cards {dueCount > 0 ? `· ${dueCount} para revisar` : ''}
-                        </p>
+                      <div style={{ flexShrink: 0 }}>
+                        {dueCount > 0 ? (
+                          <span className="btn btn-primary" style={{ padding: '8px 16px', fontSize: 14 }}>Estudar</span>
+                        ) : totalCards > 0 ? (
+                          <CheckCircle2 fill="var(--color-warning)" color="white" size={28} />
+                        ) : (
+                          <span className="btn btn-outline" style={{ padding: '8px 16px', fontSize: 14 }}>Adicionar</span>
+                        )}
                       </div>
                     </div>
-                    <div style={{ flexShrink: 0 }}>
-                      {dueCount > 0 ? (
-                        <span className="btn btn-primary" style={{ padding: '8px 16px', fontSize: 14 }}>Estudar</span>
-                      ) : totalCards > 0 ? (
-                        <CheckCircle2 fill="var(--color-warning)" color="white" size={28} />
-                      ) : !item.isFolder ? (
-                        <span className="btn btn-outline" style={{ padding: '8px 16px', fontSize: 14 }}>Adicionar</span>
-                      ) : null}
-                    </div>
-                  </div>
-                </Link>
-              );
-            })}
+                  </Link>
+                );
+              })}
           </div>
+        </div>
+      ) : (
+        <div className="text-center mt-4 mb-8 fade-in-delayed" style={{ color: "var(--color-text-light)" }}>
+          <BookOpen size={48} style={{ margin: '16px auto' }} />
+          <p>Nenhuma matéria criada ainda.</p>
         </div>
       )}
 
       <div className="flex flex-col gap-3 fade-in-delayed" style={{ animationDelay: '0.4s' }}>
-        <Link href="/folder/new" className="btn btn-secondary w-full text-center flex justify-center gap-2">
+        <Link href="/subject/new" className="btn btn-secondary w-full text-center flex justify-center gap-2">
           <Plus /> CRIAR NOVA MATÉRIA
         </Link>
       </div>

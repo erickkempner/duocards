@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { getSubject, getFlashcards, getTopics, getFolders } from '@/lib/localActions';
+import { getSubject, getFlashcards, getTopics } from '@/lib/localActions';
 import EditSubjectClient from './EditSubjectClient';
 
 export default function EditSubjectPage() {
@@ -14,7 +14,6 @@ export default function EditSubjectPage() {
     subject: any;
     flashcards: any[];
     topics: any[];
-    folders: any[];
   } | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -25,12 +24,11 @@ export default function EditSubjectPage() {
         router.replace('/');
         return;
       }
-      const [flashcards, topics, folders] = await Promise.all([
+      const [flashcards, topics] = await Promise.all([
         getFlashcards(subjectId),
         getTopics(subjectId),
-        getFolders(),
       ]);
-      setData({ subject, flashcards, topics, folders });
+      setData({ subject, flashcards, topics });
       setLoading(false);
     }
     load();
@@ -54,7 +52,6 @@ export default function EditSubjectPage() {
       initialFolderId={data.subject.folder_id}
       flashcards={data.flashcards}
       topics={data.topics}
-      folders={data.folders}
     />
   );
 }

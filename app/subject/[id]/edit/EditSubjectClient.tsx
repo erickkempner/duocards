@@ -17,7 +17,7 @@ type Card = { id: number; front_text: string; back_answer: string; topic_id: num
 type Folder = { id: number; name: string; color: string };
 
 export default function EditSubjectClient({ 
-  subjectId, initialName, initialColor, initialFolderId, flashcards: initialFlashcards, topics: initialTopics, folders
+  subjectId, initialName, initialColor, initialFolderId, flashcards: initialFlashcards, topics: initialTopics, folders = []
 }: {
   subjectId: number;
   initialName: string;
@@ -25,7 +25,7 @@ export default function EditSubjectClient({
   initialFolderId: number | null;
   flashcards: Card[];
   topics: Topic[];
-  folders: Folder[];
+  folders?: Folder[];
 }) {
   // Data comes from IndexedDB (client-side), so router.refresh() does not
   // reload it. Keep it in local state and update it after each mutation.
@@ -54,12 +54,12 @@ export default function EditSubjectClient({
     e.preventDefault();
     if (!name.trim()) return;
     setLoading(true);
-    await editSubject(subjectId, name.trim(), color, folderId);
+    await editSubject(subjectId, name.trim(), color);
     router.push(`/subject/${subjectId}`);
   };
 
   const handleDelete = async () => {
-    if (confirm('Tem certeza que deseja apagar esta pasta? Todos os cards serão apagados para sempre.')) {
+    if (confirm('Tem certeza que deseja apagar esta matéria? Todos os cards serão apagados para sempre.')) {
       setLoading(true);
       await deleteSubject(subjectId);
       router.push('/');
@@ -171,9 +171,9 @@ export default function EditSubjectClient({
         <ArrowLeft size={20} /> Voltar
       </Link>
       
-      {/* Editar Pasta */}
+      {/* Editar Matéria */}
       <div className="flex justify-between items-center mb-6">
-        <h1 style={{ margin: 0 }}>Editar Pasta</h1>
+        <h1 style={{ margin: 0 }}>Editar Matéria</h1>
         <button type="button" onClick={handleDelete} className="btn btn-outline" style={{ color: 'var(--color-danger)', borderColor: 'var(--color-danger)', padding: '8px 12px' }}>
           <Trash2 size={20} />
         </button>
@@ -181,11 +181,11 @@ export default function EditSubjectClient({
       
       <form onSubmit={handleSave} className="flex flex-col gap-6 mb-12">
         <div>
-          <label className="mb-2 block" style={{ fontWeight: 700 }}>Nome da Pasta</label>
+          <label className="mb-2 block" style={{ fontWeight: 700 }}>Nome da Matéria</label>
           <input 
             type="text" value={name} onChange={e => setName(e.target.value)}
             maxLength={30} required className="input-field"
-            placeholder="Ex: Inglês, Biologia..." 
+            placeholder="Ex: Direito Constitucional, Matemática, Biologia..." 
           />
         </div>
         <div>
@@ -201,23 +201,7 @@ export default function EditSubjectClient({
           </div>
         </div>
 
-        {folders.length > 0 && (
-          <div>
-            <label className="mb-2 block" style={{ fontWeight: 700 }}>Matéria</label>
-            <select
-              className="input-field"
-              value={folderId || ''}
-              onChange={e => setFolderId(e.target.value ? parseInt(e.target.value) : null)}
-              required
-            >
-              <option value="" disabled>Selecione uma Matéria...</option>
-              {folders.map(f => (
-                <option key={f.id} value={f.id}>{f.name}</option>
-              ))}
-            </select>
-          </div>
-        )}
-        <button type="submit" className="btn btn-primary" disabled={loading || !name.trim() || !folderId}>
+        <button type="submit" className="btn btn-primary" disabled={loading || !name.trim()}>
           {loading ? 'SALVANDO...' : 'SALVAR ALTERAÇÕES'}
         </button>
       </form>

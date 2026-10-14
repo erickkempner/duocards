@@ -1,8 +1,8 @@
 'use client';
 
-import { useState, Suspense, useEffect } from 'react';
-import { createSubject, getFolders } from '@/lib/localActions';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useState } from 'react';
+import { createSubject } from '@/lib/localActions';
+import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 
@@ -11,54 +11,35 @@ const COLORS = [
   '#FF9600', '#00C9B1', '#FF77A8', '#2B70C9', '#898989', '#8B4513',
 ];
 
-type Folder = { id: number; name: string; color: string };
-
-function NewSubjectForm() {
+export default function NewSubject() {
   const [name, setName] = useState('');
   const [color, setColor] = useState(COLORS[0]);
   const [loading, setLoading] = useState(false);
-  const [folders, setFolders] = useState<Folder[]>([]);
-  
   const router = useRouter();
-  const searchParams = useSearchParams();
-  
-  const folderIdParam = searchParams.get('folderId');
-  const [folderId, setFolderId] = useState<number | null>(folderIdParam ? parseInt(folderIdParam, 10) : null);
-
-  useEffect(() => {
-    getFolders().then(setFolders).catch(console.error);
-  }, []);
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) return;
     
     setLoading(true);
-    await createSubject(name.trim(), color, folderId);
-    
-    if (folderId) {
-      router.push(`/folder/${folderId}`);
-    } else {
-      router.push('/');
-    }
+    const newId = await createSubject(name.trim(), color);
+    router.push(`/subject/${newId}`);
   };
-
-  const backUrl = folderIdParam ? `/folder/${folderIdParam}` : '/';
 
   return (
     <div className="container" style={{ paddingBottom: 90 }}>
-      <Link href={backUrl} className="flex items-center gap-2 mb-8" style={{ color: 'var(--color-text-light)', textDecoration: 'none', fontWeight: 700 }}>
+      <Link href="/" className="flex items-center gap-2 mb-8" style={{ color: 'var(--color-text-light)', textDecoration: 'none', fontWeight: 700 }}>
         <ArrowLeft size={20} /> Voltar
       </Link>
       
-      <h1 className="mb-6">Nova Pasta</h1>
+      <h1 className="mb-6">Nova Matéria</h1>
       
       <form onSubmit={handleSave} className="flex flex-col gap-6">
         <div>
-          <label className="mb-2 block" style={{ fontWeight: 700, color: 'var(--color-text)' }}>Nome da Pasta</label>
+          <label className="mb-2 block" style={{ fontWeight: 700, color: 'var(--color-text)' }}>Nome da Matéria</label>
           <input 
             type="text" 
-            placeholder="Ex: Inglês, Biologia..." 
+            placeholder="Ex: Direito Constitucional, Matemática, Biologia..." 
             value={name} 
             onChange={e => setName(e.target.value)}
             maxLength={30}
@@ -89,43 +70,11 @@ function NewSubjectForm() {
             ))}
           </div>
         </div>
-
-        {folders.length > 0 ? (
-          <div>
-            <label className="mb-2 block" style={{ fontWeight: 700, color: 'var(--color-text)' }}>Matéria</label>
-            <select 
-              className="input-field" 
-              value={folderId || ''} 
-              onChange={e => setFolderId(e.target.value ? parseInt(e.target.value) : null)}
-              required
-            >
-              <option value="" disabled>Selecione uma Matéria...</option>
-              {folders.map(f => (
-                <option key={f.id} value={f.id}>{f.name}</option>
-              ))}
-            </select>
-            <p style={{ color: 'var(--color-text-light)', fontSize: 13, marginTop: 8 }}>
-              Toda pasta deve pertencer a uma Matéria.
-            </p>
-          </div>
-        ) : (
-          <p style={{ color: 'var(--color-danger)', fontWeight: 'bold' }}>
-            Você precisa criar uma Matéria antes de criar Pastas.
-          </p>
-        )}
         
-        <button type="submit" className="btn btn-primary mt-4" disabled={loading || !name.trim() || (folders.length > 0 && !folderId) || folders.length === 0}>
-          {loading ? 'SALVANDO...' : 'CRIAR PASTA'}
+        <button type="submit" className="btn btn-primary mt-4" disabled={loading || !name.trim()}>
+          {loading ? 'SALVANDO...' : 'CRIAR MATÉRIA'}
         </button>
       </form>
     </div>
-  );
-}
-
-export default function NewSubject() {
-  return (
-    <Suspense fallback={<div className="container"><p>Carregando...</p></div>}>
-      <NewSubjectForm />
-    </Suspense>
   );
 }
