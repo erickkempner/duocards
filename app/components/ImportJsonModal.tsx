@@ -1,7 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
-import { createPortal } from 'react-dom';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { createFlashcard, createClozeFlashcards, createMultipleChoiceFlashcard, createTopic, getFlashcards, getCardSignature } from '@/lib/localActions';
 import { FileJson, Upload, X, ChevronDown, ChevronUp, AlertCircle, CheckCircle2, Copy, Check, Sparkles } from 'lucide-react';
 
@@ -64,28 +63,6 @@ function useIsDesktop() {
   }, []);
 
   return isDesktop;
-}
-
-// ─── Modal Root Hook ─────────────────────────────────────────────────
-// Creates (or reuses) a dedicated #modal-root div appended directly to
-// document.body so portals are NEVER trapped inside a parent stacking
-// context (e.g. elements with transform, opacity animations, etc.)
-
-function useModalRoot() {
-  const [root, setRoot] = useState<HTMLElement | null>(null);
-
-  useEffect(() => {
-    let el = document.getElementById('modal-root');
-    if (!el) {
-      el = document.createElement('div');
-      el.id = 'modal-root';
-      el.style.cssText = 'position:fixed;top:0;left:0;width:0;height:0;z-index:99999;';
-      document.body.appendChild(el);
-    }
-    setRoot(el);
-  }, []);
-
-  return root;
 }
 
 // ─── JSON Sanitization & Parsing ────────────────────────────────────
@@ -278,8 +255,7 @@ export default function ImportJsonModal({
   buttonLabel = '📋 IMPORTAR DO GEMINI (JSON)',
 }: ImportJsonModalProps) {
   const isDesktop = useIsDesktop();
-  const modalRoot = useModalRoot();
-  const [isOpen, setIsOpen] = useState(false);
+  const dialogRef = useRef<HTMLDialogElement>(null);
   const [jsonText, setJsonText] = useState('');
   const [selectedTopicId, setSelectedTopicId] = useState<number | null>(initialTopicId);
   const [parsedCards, setParsedCards] = useState<ParsedCard[]>([]);
@@ -306,14 +282,23 @@ export default function ImportJsonModal({
     setParseErrors(errors);
   }, []);
 
-  const handleClose = () => {
-    setIsOpen(false);
+  const resetState = () => {
     setJsonText('');
     setParsedCards([]);
     setParseErrors([]);
     setImportResult(null);
     setShowHelp(false);
     setCopiedPrompt(false);
+  };
+
+  const handleOpen = () => {
+    resetState();
+    dialogRef.current?.showModal();
+  };
+
+  const handleClose = () => {
+    dialogRef.current?.close();
+    resetState();
   };
 
   const copyPromptToClipboard = () => {
@@ -422,7 +407,7 @@ export default function ImportJsonModal({
     <div className="desktop-only" style={{ width: '100%' }}>
       <button
         type="button"
-        onClick={() => setIsOpen(true)}
+        onClick={handleOpen}
         className="btn btn-outline"
         style={{
           padding: '12px 18px',
@@ -437,23 +422,26 @@ export default function ImportJsonModal({
         <Sparkles size={18} /> {buttonLabel}
       </button>
 
-      {isOpen && modalRoot && createPortal(
-        <div
-          style={{
-            position: 'fixed',
-            inset: 0,
-            zIndex: 99999,
-            backgroundColor: 'rgba(0, 0, 0, 0.65)',
-            backdropFilter: 'blur(3px)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: 20,
-          }}
-          onClick={(e) => {
-            if (e.target === e.currentTarget) handleClose();
-          }}
-        >
+      {/* Native <dialog> renders in the browser top layer — always above everything */}
+      <dialog
+        ref={dialogRef}
+        data-gemini
+        onClose={handleClose}
+        onClick={(e) => {
+          // Click outside the inner card (on the backdrop) closes the modal
+          if (e.target === dialogRef.current) handleClose();
+        }}
+        style={{
+          border: 'none',
+          padding: 0,
+          background: 'transparent',
+          maxWidth: 680,
+          width: 'calc(100% - 40px)',
+          maxHeight: '88vh',
+          overflow: 'visible',
+          borderRadius: 20,
+        }}
+      >
           <div
             style={{
               background: '#FFFFFF',
@@ -743,8 +731,7 @@ export default function ImportJsonModal({
               </button>
             </div>
           </div>
-        </div>
-      , modalRoot)}
+      </dialog>
     </div>
   );
 }
