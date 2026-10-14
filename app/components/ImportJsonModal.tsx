@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { createFlashcard, createClozeFlashcards, createMultipleChoiceFlashcard, createTopic, getFlashcards, getCardSignature } from '@/lib/localActions';
 import { FileJson, Upload, X, ChevronDown, ChevronUp, AlertCircle, CheckCircle2, Copy, Check, Sparkles } from 'lucide-react';
 
@@ -413,7 +414,7 @@ export default function ImportJsonModal({
         <Sparkles size={18} /> {buttonLabel}
       </button>
 
-      {isOpen && (
+      {isOpen && createPortal(
         <div
           style={{
             position: 'fixed',
@@ -720,7 +721,7 @@ export default function ImportJsonModal({
             </div>
           </div>
         </div>
-      )}
+      , document.body)}
     </div>
   );
 }
