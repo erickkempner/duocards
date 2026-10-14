@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { createFlashcard, createClozeFlashcards, createMultipleChoiceFlashcard, createTopic, getFlashcards, getCardSignature } from '@/lib/localActions';
 import { FileJson, Upload, X, ChevronDown, ChevronUp, AlertCircle, CheckCircle2, Copy, Check, Sparkles } from 'lucide-react';
 
@@ -255,7 +256,8 @@ export default function ImportJsonModal({
   buttonLabel = '📋 IMPORTAR DO GEMINI (JSON)',
 }: ImportJsonModalProps) {
   const isDesktop = useIsDesktop();
-  const dialogRef = useRef<HTMLDialogElement>(null);
+  const [mounted, setMounted] = useState(false);
+  const [isOpen, setIsOpen] = useState(false);
   const [jsonText, setJsonText] = useState('');
   const [selectedTopicId, setSelectedTopicId] = useState<number | null>(initialTopicId);
   const [parsedCards, setParsedCards] = useState<ParsedCard[]>([]);
@@ -266,8 +268,47 @@ export default function ImportJsonModal({
   const [copiedPrompt, setCopiedPrompt] = useState(false);
 
   useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  useEffect(() => {
     setSelectedTopicId(initialTopicId);
   }, [initialTopicId]);
+
+  const resetState = () => {
+    setJsonText('');
+    setParsedCards([]);
+    setParseErrors([]);
+    setImportResult(null);
+    setShowHelp(false);
+    setCopiedPrompt(false);
+  };
+
+  const handleOpen = () => {
+    resetState();
+    setIsOpen(true);
+  };
+
+  const handleClose = () => {
+    setIsOpen(false);
+    resetState();
+  };
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') handleClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isOpen]);
 
   const handleParse = useCallback((text: string) => {
     setJsonText(text);
@@ -281,25 +322,6 @@ export default function ImportJsonModal({
     setParsedCards(cards);
     setParseErrors(errors);
   }, []);
-
-  const resetState = () => {
-    setJsonText('');
-    setParsedCards([]);
-    setParseErrors([]);
-    setImportResult(null);
-    setShowHelp(false);
-    setCopiedPrompt(false);
-  };
-
-  const handleOpen = () => {
-    resetState();
-    dialogRef.current?.showModal();
-  };
-
-  const handleClose = () => {
-    dialogRef.current?.close();
-    resetState();
-  };
 
   const copyPromptToClipboard = () => {
     navigator.clipboard.writeText(GEMINI_PROMPT_TEMPLATE);
@@ -422,26 +444,24 @@ export default function ImportJsonModal({
         <Sparkles size={18} /> {buttonLabel}
       </button>
 
-      {/* Native <dialog> renders in the browser top layer — always above everything */}
-      <dialog
-        ref={dialogRef}
-        data-gemini
-        onClose={handleClose}
-        onClick={(e) => {
-          // Click outside the inner card (on the backdrop) closes the modal
-          if (e.target === dialogRef.current) handleClose();
-        }}
-        style={{
-          border: 'none',
-          padding: 0,
-          background: 'transparent',
-          maxWidth: 680,
-          width: 'calc(100% - 40px)',
-          maxHeight: '88vh',
-          overflow: 'visible',
-          borderRadius: 20,
-        }}
-      >
+      {mounted && isOpen && createPortal(
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 999999,
+            backgroundColor: 'rgba(0, 0, 0, 0.65)',
+            backdropFilter: 'blur(3px)',
+            WebkitBackdropFilter: 'blur(3px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 20,
+          }}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) handleClose();
+          }}
+        >
           <div
             style={{
               background: '#FFFFFF',
@@ -731,7 +751,9 @@ export default function ImportJsonModal({
               </button>
             </div>
           </div>
-      </dialog>
+        </div>,
+        document.body
+      )}
     </div>
   );
 }

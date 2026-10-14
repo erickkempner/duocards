@@ -274,11 +274,3 @@ input:focus, textarea:focus, select:focus {
     display: none !important;
   }
 }
-
-/* ─── Native dialog backdrop ───────────────────────────────────────── */
-dialog.gemini-import-dialog::backdrop,
-dialog[data-gemini]::backdrop {
-  background: rgba(0, 0, 0, 0.65);
-  backdrop-filter: blur(3px);
-  -webkit-backdrop-filter: blur(3px);
-}
