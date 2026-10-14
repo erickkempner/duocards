@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { createFlashcard, createClozeFlashcards, createMultipleChoiceFlashcard, getFlashcards, getCardSignature } from '@/lib/localActions';
+import { createFlashcard, createClozeFlashcards, createMultipleChoiceFlashcard, getFlashcards, getCardSignature, normalizeCardText } from '@/lib/localActions';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { ArrowLeft, Image as ImageIcon, Plus, Trash2 } from 'lucide-react';
@@ -116,14 +116,29 @@ export default function NewCardClient({
     try {
       // Check if duplicate card already exists in this subject
       const existingCards = await getFlashcards(subjectId);
-      const newCardSig = getCardSignature({
-        subject_id: subjectId,
-        front_text: mode === 'quiz' ? quizQuestion.trim() : mode === 'cloze' ? clozeText.trim() : frontText.trim(),
-        back_answer: mode === 'quiz' ? quizCorrect.trim() : mode === 'cloze' ? clozeText.trim() : backAnswer.trim(),
-        card_type: mode === 'quiz' ? 'multiple_choice' : mode,
-      });
+      let isDuplicate = false;
 
-      const isDuplicate = existingCards.some((c) => getCardSignature(c) === newCardSig);
+      if (mode === 'cloze') {
+        const matches = [...clozeText.matchAll(/\{\{(.*?)\}\}/g)];
+        const fullSentence = clozeText.replace(/\{\{(.*?)\}\}/g, '$1');
+        const existingSigs = new Set(existingCards.map(c => getCardSignature(c)));
+        for (const m of matches) {
+          const gapSig = `${subjectId}:::cloze:::${normalizeCardText(fullSentence)}:::${normalizeCardText(m[1])}`;
+          if (existingSigs.has(gapSig)) {
+            isDuplicate = true;
+            break;
+          }
+        }
+      } else {
+        const newCardSig = getCardSignature({
+          subject_id: subjectId,
+          front_text: mode === 'quiz' ? quizQuestion.trim() : frontText.trim(),
+          back_answer: mode === 'quiz' ? quizCorrect.trim() : backAnswer.trim(),
+          card_type: mode === 'quiz' ? 'multiple_choice' : mode,
+        });
+        isDuplicate = existingCards.some((c) => getCardSignature(c) === newCardSig);
+      }
+
       if (isDuplicate) {
         const confirmAdd = window.confirm(
           '⚠️ Atenção: Já existe um flashcard idêntico ou com esta mesma pergunta nesta matéria!\n\nDeseja adicionar mesmo assim como duplicado?'

@@ -2,8 +2,20 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { createFlashcard, createClozeFlashcards, createMultipleChoiceFlashcard, createTopic, getFlashcards, getCardSignature } from '@/lib/localActions';
-import { FileJson, Upload, X, ChevronDown, ChevronUp, AlertCircle, CheckCircle2, Copy, Check, Sparkles } from 'lucide-react';
+import {
+  createFlashcard,
+  createClozeFlashcards,
+  createMultipleChoiceFlashcard,
+  createTopic,
+  getFlashcards,
+  getCardSignature,
+  normalizeCardText,
+  stripQuestionPrefix,
+  stripOptionPrefix,
+  scanDuplicateFlashcards,
+  removeDuplicateFlashcards,
+} from '@/lib/localActions';
+import { FileJson, Upload, X, ChevronDown, ChevronUp, AlertCircle, CheckCircle2, Copy, Check, Sparkles, Trash2 } from 'lucide-react';
 
 // ─── Types ──────────────────────────────────────────────────────────
 
@@ -174,23 +186,27 @@ function parseCards(jsonStr: string): { cards: ParsedCard[]; errors: string[] } 
 
     try {
       if (cardType === 'quiz') {
-        const question = (item.question || item.pergunta || item.enunciado || '').toString().trim();
-        let correct = (item.correct || item.correct_answer || item.correta || item.resposta || item.resposta_correta || '').toString().trim();
+        const rawQuestion = (item.question || item.pergunta || item.enunciado || '').toString().trim();
+        const question = stripQuestionPrefix(rawQuestion);
+        let rawCorrect = (item.correct || item.correct_answer || item.correta || item.resposta || item.resposta_correta || '').toString().trim();
+        let correct = stripOptionPrefix(rawCorrect);
         let wrong: string[] = [];
 
         if (Array.isArray(item.wrong) || Array.isArray(item.wrong_options) || Array.isArray(item.erradas) || Array.isArray(item.incorretas)) {
           const rawWrong = item.wrong || item.wrong_options || item.erradas || item.incorretas;
           wrong = rawWrong
-            .map((w: any) => (w ?? '').toString().trim())
+            .map((w: any) => stripOptionPrefix((w ?? '').toString().trim()))
             .filter((w: string) => w.length > 0);
         } else if (Array.isArray(item.options) || Array.isArray(item.alternativas)) {
           // Gemini sent options array + correct answer identifier
-          const options = (item.options || item.alternativas).map((opt: any) => (opt ?? '').toString().trim());
+          const options = (item.options || item.alternativas).map((opt: any) => stripOptionPrefix((opt ?? '').toString().trim()));
           // If answer is letter index like "A", "B", "C"
-          const letterMatch = correct.match(/^[A-E]$/i);
+          const letterMatch = rawCorrect.match(/^[A-E]$/i);
           if (letterMatch) {
             const idx = letterMatch[0].toUpperCase().charCodeAt(0) - 65;
             if (options[idx]) correct = options[idx];
+          } else {
+            correct = stripOptionPrefix(rawCorrect);
           }
           wrong = options.filter((opt: string) => opt.toLowerCase() !== correct.toLowerCase());
         }
@@ -219,7 +235,8 @@ function parseCards(jsonStr: string): { cards: ParsedCard[]; errors: string[] } 
           topicName,
         });
       } else if (cardType === 'cloze') {
-        const text = (item.text || item.texto || item.frase || '').toString().trim();
+        const rawText = (item.text || item.texto || item.frase || '').toString().trim();
+        const text = stripQuestionPrefix(rawText);
         if (!text) {
           errors.push(`Item ${index + 1} (omissão): texto ausente.`);
           return;
@@ -230,7 +247,8 @@ function parseCards(jsonStr: string): { cards: ParsedCard[]; errors: string[] } 
         }
         cards.push({ type: 'cloze', text, topicName });
       } else {
-        const front = (item.front || item.question || item.pergunta || item.frente || item.termo || '').toString().trim();
+        const rawFront = (item.front || item.question || item.pergunta || item.frente || item.termo || '').toString().trim();
+        const front = stripQuestionPrefix(rawFront);
         const back = (item.back || item.answer || item.resposta || item.verso || item.definicao || item.definição || '').toString().trim();
         if (!back) {
           errors.push(`Item ${index + 1} (básico): verso/resposta ausente.`);
@@ -266,6 +284,9 @@ export default function ImportJsonModal({
   const [importResult, setImportResult] = useState<{ success: number; failed: number; duplicatesSkipped: number } | null>(null);
   const [showHelp, setShowHelp] = useState(false);
   const [copiedPrompt, setCopiedPrompt] = useState(false);
+  const [existingDupsCount, setExistingDupsCount] = useState(0);
+  const [cleaningDups, setCleaningDups] = useState(false);
+  const [cleanSuccessMsg, setCleanSuccessMsg] = useState('');
 
   useEffect(() => {
     setMounted(true);
@@ -282,6 +303,8 @@ export default function ImportJsonModal({
     setImportResult(null);
     setShowHelp(false);
     setCopiedPrompt(false);
+    setCleaningDups(false);
+    setCleanSuccessMsg('');
   };
 
   const handleOpen = () => {
@@ -292,6 +315,30 @@ export default function ImportJsonModal({
   const handleClose = () => {
     setIsOpen(false);
     resetState();
+  };
+
+  // Scan for existing duplicates when modal opens
+  useEffect(() => {
+    if (!isOpen || !subjectId) return;
+    scanDuplicateFlashcards(subjectId)
+      .then((res) => {
+        setExistingDupsCount(res.duplicateCount);
+      })
+      .catch(console.error);
+  }, [isOpen, subjectId]);
+
+  const handleCleanExistingDuplicates = async () => {
+    setCleaningDups(true);
+    try {
+      const res = await removeDuplicateFlashcards(subjectId);
+      setExistingDupsCount(0);
+      setCleanSuccessMsg(`${res.duplicatesRemoved} ${res.duplicatesRemoved === 1 ? 'card duplicado removido' : 'cards duplicados removidos'} com sucesso!`);
+      onImportComplete();
+    } catch (err) {
+      console.error('Erro ao limpar duplicatas:', err);
+    } finally {
+      setCleaningDups(false);
+    }
   };
 
   useEffect(() => {
@@ -338,7 +385,11 @@ export default function ImportJsonModal({
 
     // Fetch existing cards to avoid duplicates
     const existingCards = await getFlashcards(subjectId);
-    const seenSignatures = new Set<string>(existingCards.map((c) => getCardSignature(c)));
+    const seenSignatures = new Set<string>();
+
+    for (const c of existingCards) {
+      seenSignatures.add(getCardSignature(c));
+    }
 
     // Cache of dynamic topics by name to avoid duplicates
     const topicCache = new Map<string, number>();
@@ -346,18 +397,55 @@ export default function ImportJsonModal({
 
     for (const card of parsedCards) {
       try {
-        const sig = getCardSignature({
-          subject_id: subjectId,
-          front_text: card.type === 'quiz' ? card.question : card.type === 'cloze' ? card.text : card.front,
-          back_answer: card.type === 'quiz' ? card.correct : card.type === 'cloze' ? card.text : card.back,
-          card_type: card.type === 'quiz' ? 'multiple_choice' : card.type,
-        });
+        let isDuplicate = false;
 
-        if (seenSignatures.has(sig)) {
-          duplicatesSkipped++;
-          continue; // Skip duplicate card
+        if (card.type === 'cloze') {
+          const matches = [...card.text.matchAll(/\{\{(.*?)\}\}/g)];
+          const fullSentence = card.text.replace(/\{\{(.*?)\}\}/g, '$1');
+
+          if (matches.length > 0) {
+            // Check if any gap of this cloze sentence is already registered
+            for (const m of matches) {
+              const gapSig = `${subjectId}:::cloze:::${normalizeCardText(fullSentence)}:::${normalizeCardText(m[1])}`;
+              if (seenSignatures.has(gapSig)) {
+                isDuplicate = true;
+                break;
+              }
+            }
+          } else {
+            const sig = getCardSignature({
+              subject_id: subjectId,
+              front_text: card.text,
+              back_answer: card.text,
+              card_type: 'cloze',
+            });
+            if (seenSignatures.has(sig)) isDuplicate = true;
+          }
+
+          if (isDuplicate) {
+            duplicatesSkipped++;
+            continue; // Skip duplicate card
+          }
+
+          // Register all gaps in seenSignatures so subsequent cards in the same JSON import are deduplicated
+          for (const m of matches) {
+            const gapSig = `${subjectId}:::cloze:::${normalizeCardText(fullSentence)}:::${normalizeCardText(m[1])}`;
+            seenSignatures.add(gapSig);
+          }
+        } else {
+          const sig = getCardSignature({
+            subject_id: subjectId,
+            front_text: card.type === 'quiz' ? card.question : card.front,
+            back_answer: card.type === 'quiz' ? card.correct : card.back,
+            card_type: card.type === 'quiz' ? 'multiple_choice' : card.type,
+          });
+
+          if (seenSignatures.has(sig)) {
+            duplicatesSkipped++;
+            continue; // Skip duplicate card
+          }
+          seenSignatures.add(sig);
         }
-        seenSignatures.add(sig);
 
         let targetTopicId = selectedTopicId;
 
@@ -406,10 +494,13 @@ export default function ImportJsonModal({
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new Event('duocards-cards-changed'));
       }
-      setTimeout(() => {
-        handleClose();
-        onImportComplete();
-      }, 1600);
+      onImportComplete();
+      // Only auto-close if all cards succeeded and no duplicates were skipped
+      if (duplicatesSkipped === 0 && failed === 0) {
+        setTimeout(() => {
+          handleClose();
+        }, 1600);
+      }
     }
   };
 
@@ -548,6 +639,69 @@ export default function ImportJsonModal({
                 {copiedPrompt ? 'COPIADO!' : 'COPIAR PROMPT'}
               </button>
             </div>
+
+            {/* Existing duplicates in subject banner */}
+            {existingDupsCount > 0 && (
+              <div
+                style={{
+                  backgroundColor: '#FFFBEB',
+                  border: '1px solid #FDE68A',
+                  borderRadius: 12,
+                  padding: '12px 16px',
+                  marginBottom: 16,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 12,
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <AlertCircle size={20} color="#D97706" style={{ flexShrink: 0 }} />
+                  <div>
+                    <p style={{ margin: 0, fontWeight: 800, fontSize: 13, color: '#B45309' }}>
+                      {existingDupsCount} {existingDupsCount === 1 ? 'card duplicado encontrado' : 'cards duplicados encontrados'} nesta matéria
+                    </p>
+                    <p style={{ margin: 0, fontSize: 12, color: '#D97706' }}>
+                      Criados em importações ou cadastros anteriores.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleCleanExistingDuplicates}
+                  disabled={cleaningDups}
+                  className="btn btn-outline"
+                  style={{
+                    padding: '6px 12px',
+                    fontSize: 12,
+                    borderColor: '#D97706',
+                    color: '#B45309',
+                    whiteSpace: 'nowrap',
+                    gap: 6,
+                  }}
+                >
+                  <Trash2 size={14} />
+                  {cleaningDups ? 'Limpando...' : 'Limpar duplicatas'}
+                </button>
+              </div>
+            )}
+
+            {cleanSuccessMsg && (
+              <div
+                style={{
+                  backgroundColor: '#F0FDF4',
+                  border: '1px solid #BBF7D0',
+                  borderRadius: 12,
+                  padding: '10px 14px',
+                  marginBottom: 16,
+                  fontSize: 13,
+                  fontWeight: 700,
+                  color: '#166534',
+                }}
+              >
+                ✅ {cleanSuccessMsg}
+              </div>
+            )}
 
             {/* Topic Selection */}
             <div style={{ marginBottom: 16 }}>
@@ -731,24 +885,37 @@ export default function ImportJsonModal({
 
             {/* Actions */}
             <div style={{ display: 'flex', gap: 12, marginTop: 20 }}>
-              <button
-                type="button"
-                onClick={handleClose}
-                className="btn btn-outline"
-                style={{ flex: 1, padding: 12 }}
-              >
-                CANCELAR
-              </button>
-              <button
-                type="button"
-                onClick={handleImport}
-                disabled={parsedCards.length === 0 || importing || importResult !== null}
-                className="btn btn-primary"
-                style={{ flex: 1.5, padding: 12, gap: 8 }}
-              >
-                <Upload size={18} />
-                {importing ? 'IMPORTANDO...' : `IMPORTAR ${parsedCards.length > 0 ? `(${parsedCards.length})` : ''}`}
-              </button>
+              {importResult ? (
+                <button
+                  type="button"
+                  onClick={handleClose}
+                  className="btn btn-primary"
+                  style={{ flex: 1, padding: 12 }}
+                >
+                  CONCLUIR
+                </button>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={handleClose}
+                    className="btn btn-outline"
+                    style={{ flex: 1, padding: 12 }}
+                  >
+                    CANCELAR
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleImport}
+                    disabled={parsedCards.length === 0 || importing}
+                    className="btn btn-primary"
+                    style={{ flex: 1.5, padding: 12, gap: 8 }}
+                  >
+                    <Upload size={18} />
+                    {importing ? 'IMPORTANDO...' : `IMPORTAR ${parsedCards.length > 0 ? `(${parsedCards.length})` : ''}`}
+                  </button>
+                </>
+              )}
             </div>
           </div>
         </div>,

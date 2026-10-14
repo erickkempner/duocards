@@ -260,6 +260,14 @@ export async function getTopics(subjectId: number) {
 
 export async function createFlashcard(subjectId: number, frontText: string, frontImageBase64: string, backAnswer: string, topicId: number | null = null) {
   await ensureDB();
+  // Check for existing card with same subject, front, back to prevent sync retry duplicates
+  const existing = await client.execute({
+    sql: "SELECT id FROM flashcards WHERE subject_id = ? AND card_type = 'basic' AND LOWER(TRIM(front_text)) = LOWER(TRIM(?)) AND LOWER(TRIM(back_answer)) = LOWER(TRIM(?))",
+    args: [subjectId, frontText, backAnswer],
+  });
+  if (existing.rows.length > 0) {
+    return Number(existing.rows[0].id);
+  }
   const today = new Date().toISOString().split('T')[0];
   const res = await client.execute({
     sql: 'INSERT INTO flashcards (subject_id, topic_id, front_text, front_image, back_answer, due_date, interval, ease_factor, repetitions, card_type) VALUES (?, ?, ?, ?, ?, ?, 0, 2.5, 0, ?) RETURNING id',
@@ -295,6 +303,16 @@ export async function createClozeFlashcards(subjectId: number, text: string, ima
     backAnswer = backAnswer.substring(0, targetMatch.index) + `[[${targetMatch[1]}]]` + backAnswer.substring(targetMatch.index! + targetMatch[0].length);
     backAnswer = backAnswer.replace(/\{\{(.*?)\}\}/g, '$1');
 
+    // Duplicate check on server
+    const existing = await client.execute({
+      sql: "SELECT id FROM flashcards WHERE subject_id = ? AND card_type = 'cloze' AND LOWER(TRIM(front_text)) = LOWER(TRIM(?)) AND LOWER(TRIM(back_answer)) = LOWER(TRIM(?))",
+      args: [subjectId, frontText, backAnswer],
+    });
+    if (existing.rows.length > 0) {
+      ids.push(Number(existing.rows[0].id));
+      continue;
+    }
+
     const res = await client.execute({
       sql: 'INSERT INTO flashcards (subject_id, topic_id, front_text, front_image, back_answer, due_date, interval, ease_factor, repetitions, card_type) VALUES (?, ?, ?, ?, ?, ?, 0, 2.5, 0, ?) RETURNING id',
       args: [subjectId, topicId, frontText, imageBase64, backAnswer, today, 'cloze'],
@@ -317,6 +335,15 @@ export async function createMultipleChoiceFlashcard(
   explanation: string = ''
 ) {
   await ensureDB();
+  // Duplicate check on server to prevent sync retry duplicates
+  const existing = await client.execute({
+    sql: "SELECT id FROM flashcards WHERE subject_id = ? AND card_type = 'multiple_choice' AND LOWER(TRIM(front_text)) = LOWER(TRIM(?))",
+    args: [subjectId, question],
+  });
+  if (existing.rows.length > 0) {
+    return Number(existing.rows[0].id);
+  }
+
   const today = new Date().toISOString().split('T')[0];
   
   // Shuffle all options

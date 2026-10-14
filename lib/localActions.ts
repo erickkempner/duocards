@@ -707,15 +707,51 @@ export async function removePushSubscription(endpoint: string) {
 
 // ─── Deduplication Helpers ──────────────────────────────────────────
 
+export function stripQuestionPrefix(text: string | null | undefined): string {
+  if (!text) return '';
+  let clean = text.trim();
+  // Strip outer markdown bold/italic if wrapping the text
+  clean = clean.replace(/^\*{1,3}(.*?)\*{1,3}$/, '$1').trim();
+  // Strip markdown bold prefixes like **1.** or **Questão 1:**
+  clean = clean.replace(/^\*{1,2}(?:quest[aã]o|pergunta|item|q\.?)?\s*\d+[\s\.\-\)\:]*\*{1,2}[\s\.\-\)\:]*\s*/i, '');
+  // Strip plain prefixes like "Questão 1: ", "Questao 1 - ", "Pergunta 1: ", "Q1: ", "Q.1: "
+  clean = clean.replace(/^(?:quest[aã]o|pergunta|item|q\.?)\s*\d+[\s\.\-\)\:]+\s*/i, '');
+  // Strip numeric prefixes like "1. ", "1) ", "1 - ", "1: "
+  clean = clean.replace(/^\d+[\s\.\-\)\:]+\s*/, '');
+  // Strip leading bullets like "- ", "* ", "• "
+  clean = clean.replace(/^[\-\*•]\s+/, '');
+  return clean.trim();
+}
+
+export function stripOptionPrefix(text: string | null | undefined): string {
+  if (!text) return '';
+  let clean = text.trim();
+  // Strip letter/number prefixes like "A) ", "A. ", "a) ", "1. ", "1) ", "B - "
+  clean = clean.replace(/^(?:[a-e\d]|alternativa\s+[a-e\d])[\s\.\-\)\:]+\s*/i, '');
+  return clean.trim();
+}
+
 export function normalizeCardText(text: string | null | undefined): string {
   if (!text) return '';
-  return text
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '') // remove accents
-    .replace(/[^\w\s]/gi, '')         // remove punctuation
-    .replace(/\s+/g, ' ')            // collapse multiple spaces
-    .trim();
+  let clean = text;
+  // 1. Strip HTML tags like <b>, </b>, <p>, </p>, <br>, etc.
+  clean = clean.replace(/<[^>]*>/g, ' ');
+  // 2. Decode common HTML entities
+  clean = clean
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&quot;/gi, '"')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&#\d+;/g, ' ');
+  // 3. Strip question numbering prefix (e.g. "1. Qual...", "Questão 2: ")
+  clean = stripQuestionPrefix(clean);
+  // 4. Normalize unicode and remove accents
+  clean = clean.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  // 5. Remove punctuation except word characters and whitespace
+  clean = clean.replace(/[^\w\s]/gi, '');
+  // 6. Collapse multiple whitespace into a single space
+  return clean.replace(/\s+/g, ' ').trim();
 }
 
 export function getCardSignature(card: {
@@ -724,15 +760,46 @@ export function getCardSignature(card: {
   back_answer: string;
   card_type?: string;
 }): string {
-  const normFront = normalizeCardText(card.front_text);
-  const normBack = normalizeCardText(card.back_answer);
   const type = card.card_type || 'basic';
 
+  // 1. Quizzes (Multiple Choice)
   if (type === 'multiple_choice' || type === 'quiz') {
     // For quizzes, matching questions in the same subject identify duplicates
-    return `${card.subject_id}:::quiz:::${normFront}`;
+    const normQuestion = normalizeCardText(card.front_text);
+    return `${card.subject_id}:::quiz:::${normQuestion}`;
   }
-  return `${card.subject_id}:::${type}:::${normFront}:::${normBack}`;
+
+  // 2. Cloze (Omissão de Palavras)
+  if (type === 'cloze') {
+    const rawBack = card.back_answer || '';
+    const rawFront = card.front_text || '';
+
+    // Check if back_answer has [[gap]] format (card stored in DB)
+    const dbMatch = rawBack.match(/\[\[(.*?)\]\]/);
+    if (dbMatch) {
+      const fullSentence = rawBack.replace(/\[\[(.*?)\]\]/g, '$1');
+      const targetGap = dbMatch[1];
+      return `${card.subject_id}:::cloze:::${normalizeCardText(fullSentence)}:::${normalizeCardText(targetGap)}`;
+    }
+
+    // Check if back_answer or front_text has {{gap}} format (incoming card from JSON or manual form)
+    const jsonMatch = (rawBack || rawFront).match(/\{\{(.*?)\}\}/);
+    if (jsonMatch) {
+      const fullSentence = (rawBack || rawFront).replace(/\{\{(.*?)\}\}/g, '$1');
+      const targetGap = jsonMatch[1];
+      return `${card.subject_id}:::cloze:::${normalizeCardText(fullSentence)}:::${normalizeCardText(targetGap)}`;
+    }
+
+    // Fallback: full sentence without any brackets
+    const cleanBack = rawBack.replace(/[\{\}\[\]]/g, '');
+    const cleanFront = rawFront.replace(/[\{\}\[\]]/g, '').replace(/\.\.\./g, '');
+    return `${card.subject_id}:::cloze:::${normalizeCardText(cleanBack || cleanFront)}`;
+  }
+
+  // 3. Basic (Frente / Verso)
+  const normFront = normalizeCardText(card.front_text);
+  const normBack = normalizeCardText(card.back_answer);
+  return `${card.subject_id}:::basic:::${normFront}:::${normBack}`;
 }
 
 export type DuplicateGroup = {
