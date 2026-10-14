@@ -158,13 +158,18 @@ export async function getAllDueCount() {
   return cards.filter(c => c.due_date <= today).length;
 }
 
-export async function getDailyQueue(subjectId: number, topicId: number | null = null) {
+export async function getDailyQueue(subjectId: number, topicId: number | string | null = null) {
   const today = getToday();
   const allCards = await dbGetAllByIndex<Flashcard>('flashcards', 'subject_id', subjectId);
   const studyQueue = await dbGetAll<StudyQueueItem>('study_queue');
 
   let dueCards = allCards.filter(c => c.due_date <= today);
-  if (topicId) dueCards = dueCards.filter(c => c.topic_id === topicId);
+  if (topicId === 'general') {
+    dueCards = dueCards.filter(c => !c.topic_id);
+  } else if (topicId != null && topicId !== 0) {
+    const numTopicId = Number(topicId);
+    dueCards = dueCards.filter(c => c.topic_id === numTopicId);
+  }
   dueCards.sort((a, b) => a.due_date.localeCompare(b.due_date) || a.id - b.id);
   const dueWithSource = dueCards.map(c => ({ ...c, source: 'due' as const }));
 
@@ -178,7 +183,11 @@ export async function getDailyQueue(subjectId: number, topicId: number | null = 
     if (dueIds.has(sq.flashcard_id)) continue;
     const card = allCards.find(c => c.id === sq.flashcard_id);
     if (!card) continue;
-    if (topicId && card.topic_id !== topicId) continue;
+    if (topicId === 'general') {
+      if (card.topic_id) continue;
+    } else if (topicId != null && topicId !== 0 && card.topic_id !== Number(topicId)) {
+      continue;
+    }
     requeueCards.push({ ...card, source: 'requeue', order_index: sq.order_index });
   }
 

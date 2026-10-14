@@ -12,7 +12,7 @@ function StudyPageContent() {
   const id = params.id as string;
   const subjectId = parseInt(id);
   const rawTopicId = searchParams.get('topicId');
-  const topicId = rawTopicId ? parseInt(rawTopicId) : null;
+  const topicId = rawTopicId === 'general' ? 'general' : rawTopicId ? parseInt(rawTopicId) : null;
 
   const [subject, setSubject] = useState<any>(null);
   const [queue, setQueue] = useState<any[]>([]);
@@ -25,7 +25,7 @@ function StudyPageContent() {
         router.replace('/');
         return;
       }
-      const q = await getDailyQueue(subjectId, topicId || undefined);
+      const q = await getDailyQueue(subjectId, topicId);
       if (q.length === 0) {
         router.replace(`/subject/${subjectId}`);
         return;

@@ -1,6 +1,6 @@
 // Bidirectional sync between IndexedDB and Turso server
 import {
-  dbReplaceAll, dbPut,
+  dbReplaceAll, dbPut, dbGetAll, dbGet, dbDelete,
   getPendingSyncActions, removeSyncAction,
   setLastSyncTime, getLastSyncTime,
   getTempIdMap, saveTempIdMap
@@ -115,11 +115,18 @@ export async function pullFromServer(): Promise<boolean> {
         return out;
       });
 
-    // Replace all local data with server data (minus pending deletes)
-    await dbReplaceAll('folders', normalizeIds(filterDeleted('folders', data.folders ?? [])));
-    await dbReplaceAll('subjects', normalizeIds(filterDeleted('subjects', data.subjects ?? [])));
-    await dbReplaceAll('flashcards', normalizeIds(filterDeleted('flashcards', data.flashcards ?? [])));
-    await dbReplaceAll('topics', normalizeIds(filterDeleted('topics', data.topics ?? [])));
+    // Merge server items with any locally created items that haven't been pushed yet (id < 0)
+    const mergeWithPending = async (storeName: string, serverItems: any[]) => {
+      const localItems = await dbGetAll<any>(storeName);
+      const pendingCreations = localItems.filter((item: any) => typeof item.id === 'number' && item.id < 0);
+      return [...serverItems, ...pendingCreations];
+    };
+
+    // Replace all local data with server data (preserving pending creates and minus pending deletes)
+    await dbReplaceAll('folders', await mergeWithPending('folders', normalizeIds(filterDeleted('folders', data.folders ?? []))));
+    await dbReplaceAll('subjects', await mergeWithPending('subjects', normalizeIds(filterDeleted('subjects', data.subjects ?? []))));
+    await dbReplaceAll('flashcards', await mergeWithPending('flashcards', normalizeIds(filterDeleted('flashcards', data.flashcards ?? []))));
+    await dbReplaceAll('topics', await mergeWithPending('topics', normalizeIds(filterDeleted('topics', data.topics ?? []))));
     await dbReplaceAll('daily_reviews', normalizeIds(data.daily_reviews ?? []));
     await dbReplaceAll('study_queue', normalizeIds(data.study_queue ?? []));
 
@@ -180,19 +187,50 @@ export async function pushToServer(): Promise<number> {
 
       const returnedId = await serverAction(...resolvedArgs);
       
-      // Save ID mapping if action creates new item(s)
+      // Save ID mapping and update local items in IndexedDB
       let mapUpdated = false;
+      const storeMap: Record<string, string> = {
+        createFolder: 'folders',
+        createSubject: 'subjects',
+        createFlashcard: 'flashcards',
+        createTopic: 'topics',
+        createMultipleChoiceFlashcard: 'flashcards',
+      };
+
       if (action.tempId !== undefined && typeof returnedId === 'number') {
         tempIdMap.set(action.tempId, returnedId);
         mapUpdated = true;
+        const store = storeMap[action.action];
+        if (store) {
+          try {
+            const item = await dbGet<any>(store, action.tempId);
+            if (item) {
+              await dbDelete(store, action.tempId);
+              await dbPut(store, { ...item, id: returnedId });
+            }
+          } catch (e) {
+            console.error('[DataSync] Error replacing tempId in local store:', e);
+          }
+        }
       }
       if (action.tempIds !== undefined && Array.isArray(returnedId)) {
-        action.tempIds.forEach((tempId, index) => {
-          if (typeof returnedId[index] === 'number') {
-            tempIdMap.set(tempId, returnedId[index]);
+        for (let index = 0; index < action.tempIds.length; index++) {
+          const tempId = action.tempIds[index];
+          const realId = returnedId[index];
+          if (typeof realId === 'number') {
+            tempIdMap.set(tempId, realId);
             mapUpdated = true;
+            try {
+              const item = await dbGet<any>('flashcards', tempId);
+              if (item) {
+                await dbDelete('flashcards', tempId);
+                await dbPut('flashcards', { ...item, id: realId });
+              }
+            } catch (e) {
+              console.error('[DataSync] Error replacing tempIds in local store:', e);
+            }
           }
-        });
+        }
       }
       if (mapUpdated) {
         await saveTempIdMap(tempIdMap);

@@ -85,7 +85,7 @@ export default function NewCardClient({
 
   const canSubmit = () => {
     if (mode === 'basic') return !!backAnswer.trim();
-    if (mode === 'cloze') return !!clozeText.trim();
+    if (mode === 'cloze') return !!clozeText.trim() && /\{\{.*?\}\}/.test(clozeText);
     if (mode === 'quiz') {
       const filledWrong = quizWrong.filter(w => w.trim());
       return !!quizQuestion.trim() && !!quizCorrect.trim() && filledWrong.length >= 1;
@@ -97,7 +97,20 @@ export default function NewCardClient({
     e.preventDefault();
     setError('');
     
-    if (!canSubmit()) return;
+    if (!canSubmit()) {
+      if (mode === 'basic' && !backAnswer.trim()) {
+        setError('Por favor, preencha o verso (resposta) do flashcard.');
+      } else if (mode === 'cloze' && !clozeText.trim()) {
+        setError('Por favor, preencha o texto da omissão.');
+      } else if (mode === 'cloze' && !/\{\{.*?\}\}/.test(clozeText)) {
+        setError('Coloque a palavra a ocultar entre {{chaves}}, por exemplo: {{Brasília}}.');
+      } else if (mode === 'quiz') {
+        if (!quizQuestion.trim()) setError('Por favor, preencha a pergunta do quiz.');
+        else if (!quizCorrect.trim()) setError('Por favor, preencha a resposta correta.');
+        else setError('Por favor, preencha ao menos uma alternativa errada.');
+      }
+      return;
+    }
 
     setLoading(true);
     try {
@@ -109,7 +122,12 @@ export default function NewCardClient({
         const wrongFiltered = quizWrong.filter(w => w.trim()).map(w => w.trim());
         await createMultipleChoiceFlashcard(subjectId, quizQuestion.trim(), quizCorrect.trim(), wrongFiltered, imagePreview, topicId, quizExplanation.trim());
       }
+
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new Event('duocards-cards-changed'));
+      }
       router.push(`/subject/${subjectId}`);
+      router.refresh();
     } catch (err: any) {
       console.error(err);
       setError(err.message || 'Erro ao salvar. Tente novamente.');
@@ -181,22 +199,26 @@ export default function NewCardClient({
 
       <form onSubmit={handleSave} className="flex flex-col gap-6">
         
-        {topics.length > 0 && (
-          <div className="card">
-            <h3 className="mb-2">Assunto</h3>
+        <div className="card">
+          <h3 className="mb-2">Assunto</h3>
+          {topics.length > 0 ? (
             <select 
               value={topicId || ''} 
               onChange={e => setTopicId(e.target.value ? parseInt(e.target.value) : null)}
               className="input-field"
               style={{ width: '100%' }}
             >
-              <option value="">Nenhum (Pasta Geral)</option>
+              <option value="">Geral (Sem assunto específico)</option>
               {topics.map(t => (
                 <option key={t.id} value={t.id}>{t.name}</option>
               ))}
             </select>
-          </div>
-        )}
+          ) : (
+            <p style={{ margin: 0, fontSize: 13, color: 'var(--color-text-light)' }}>
+              Nenhum assunto criado ainda nesta matéria. O card será salvo na <b>Pasta Geral</b>.
+            </p>
+          )}
+        </div>
 
         {mode === 'basic' ? (
           <>
@@ -319,7 +341,7 @@ export default function NewCardClient({
 
         {error && <p style={{ color: 'var(--color-danger)', textAlign: 'center', fontWeight: 'bold' }}>{error}</p>}
 
-        <button type="submit" className="btn btn-primary mt-2" disabled={loading || !canSubmit()}>
+        <button type="submit" className="btn btn-primary mt-2" disabled={loading}>
           {loading ? 'SALVANDO...' : mode === 'cloze' ? 'GERAR FLASHCARDS' : mode === 'quiz' ? 'CRIAR QUIZ' : 'CRIAR FLASHCARD'}
         </button>
       </form>

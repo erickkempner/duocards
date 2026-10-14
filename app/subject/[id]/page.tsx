@@ -38,7 +38,22 @@ export default function SubjectPage() {
 
   useEffect(() => {
     load();
-  }, [subjectId, router]);
+
+    const handleReload = () => load();
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') load();
+    };
+
+    window.addEventListener('focus', handleReload);
+    window.addEventListener('visibilitychange', handleVisibility);
+    window.addEventListener('duocards-cards-changed', handleReload);
+
+    return () => {
+      window.removeEventListener('focus', handleReload);
+      window.removeEventListener('visibilitychange', handleVisibility);
+      window.removeEventListener('duocards-cards-changed', handleReload);
+    };
+  }, [subjectId]);
 
   if (loading || !subject) return (
     <div className="container" style={{ paddingBottom: 90 }}>
@@ -50,6 +65,9 @@ export default function SubjectPage() {
 
   const pendingCount = queue.length;
   const isDoneToday = pendingCount === 0 && Number(stats?.total ?? 0) > 0;
+  const totalCardsInTopics = topics.reduce((sum, t) => sum + (Number(t.total_cards) || 0), 0);
+  const generalCardsCount = Math.max(0, (Number(stats?.total) || 0) - totalCardsInTopics);
+  const generalPendingCount = queue.filter(c => !c.topic_id).length;
 
   const handleCreateTopic = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -78,7 +96,14 @@ export default function SubjectPage() {
           <FolderOpen color="white" size={36} />
         </div>
         <h1 style={{ fontSize: 32 }}>{subject.name}</h1>
-        <p style={{ color: 'var(--color-text-light)' }}>{stats?.total ?? 0} flashcards no total</p>
+        <p style={{ color: 'var(--color-text-light)' }}>
+          {stats?.total ?? 0} {Number(stats?.total ?? 0) === 1 ? 'flashcard' : 'flashcards'} no total
+        </p>
+        {Number(stats?.total ?? 0) > 0 && (
+          <Link href={`/subject/${subjectId}/cards`} style={{ color: 'var(--color-secondary)', fontSize: 13, fontWeight: 700, textDecoration: 'none', marginTop: 4 }}>
+            Ver todos os flashcards →
+          </Link>
+        )}
       </div>
 
       {/* Stats row */}
@@ -137,6 +162,25 @@ export default function SubjectPage() {
         </div>
         
         <div className="flex flex-col gap-3" style={{ marginBottom: 40 }}>
+          {/* Pasta Geral / Sem Assunto */}
+          {generalCardsCount > 0 && (
+            <div className="card card-interactive flex justify-between items-center" style={{ padding: '16px 20px', borderLeft: '4px solid var(--color-secondary)' }}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: 16 }}>Geral (Sem Assunto)</h3>
+                <p style={{ margin: 0, fontSize: 12, color: 'var(--color-text-light)' }}>
+                  {generalCardsCount} {generalCardsCount === 1 ? 'card' : 'cards'}
+                </p>
+              </div>
+              {generalPendingCount > 0 ? (
+                <Link href={`/subject/${subjectId}/study?topicId=general`} className="btn btn-primary" style={{ padding: '8px 16px', fontSize: 14 }}>
+                  Estudar ({generalPendingCount})
+                </Link>
+              ) : (
+                <span className="btn btn-outline" style={{ padding: '8px 16px', fontSize: 14, opacity: 0.5 }}>Em dia</span>
+              )}
+            </div>
+          )}
+
           {topics.map(topic => {
             const topicPending = topic.due_count;
             return (
@@ -144,7 +188,7 @@ export default function SubjectPage() {
                 <div>
                   <h3 style={{ margin: 0, fontSize: 16 }}>{topic.name}</h3>
                   <p style={{ margin: 0, fontSize: 12, color: 'var(--color-text-light)' }}>
-                    {topic.total_cards} cards
+                    {topic.total_cards} {topic.total_cards === 1 ? 'card' : 'cards'}
                   </p>
                 </div>
                 {topicPending > 0 ? (
@@ -161,9 +205,9 @@ export default function SubjectPage() {
               </div>
             );
           })}
-          {topics.length === 0 && (
+          {topics.length === 0 && generalCardsCount === 0 && (
             <p style={{ color: 'var(--color-text-light)', textAlign: 'center', margin: '16px 0' }}>
-              Nenhum assunto criado.
+              Nenhum assunto criado ainda. Crie um assunto abaixo ou adicione cards na pasta Geral.
             </p>
           )}
         </div>

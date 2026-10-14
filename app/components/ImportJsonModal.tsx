@@ -354,6 +354,9 @@ export default function ImportJsonModal({
     setImportResult({ success, failed });
 
     if (success > 0) {
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new Event('duocards-cards-changed'));
+      }
       setTimeout(() => {
         handleClose();
         onImportComplete();
@@ -496,12 +499,12 @@ export default function ImportJsonModal({
               </button>
             </div>
 
-            {/* Topic Selection if available */}
-            {topics.length > 0 && (
-              <div style={{ marginBottom: 16 }}>
-                <label style={{ display: 'block', fontSize: 13, fontWeight: 800, marginBottom: 6, color: 'var(--color-text)' }}>
-                  Salvar no Assunto:
-                </label>
+            {/* Topic Selection */}
+            <div style={{ marginBottom: 16 }}>
+              <label style={{ display: 'block', fontSize: 13, fontWeight: 800, marginBottom: 6, color: 'var(--color-text)' }}>
+                Salvar no Assunto:
+              </label>
+              {topics.length > 0 ? (
                 <select
                   value={selectedTopicId || ''}
                   onChange={(e) => setSelectedTopicId(e.target.value ? parseInt(e.target.value) : null)}
@@ -515,8 +518,12 @@ export default function ImportJsonModal({
                     </option>
                   ))}
                 </select>
-              </div>
-            )}
+              ) : (
+                <p style={{ margin: 0, fontSize: 13, color: 'var(--color-text-light)' }}>
+                  Nenhum assunto criado ainda nesta matéria. As questões serão salvas na <b>Pasta Geral</b> (ou nos assuntos especificados no JSON).
+                </p>
+              )}
+            </div>
 
             {/* Help Dropdown */}
             <div style={{ marginBottom: 12 }}>
