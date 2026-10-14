@@ -704,3 +704,130 @@ export async function savePushSubscription(endpoint: string, p256dh: string, aut
 export async function removePushSubscription(endpoint: string) {
   await queueSync({ action: 'removePushSubscription', args: [endpoint], createdAt: Date.now() });
 }
+
+// ─── Deduplication Helpers ──────────────────────────────────────────
+
+export function normalizeCardText(text: string | null | undefined): string {
+  if (!text) return '';
+  return text
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '') // remove accents
+    .replace(/[^\w\s]/gi, '')         // remove punctuation
+    .replace(/\s+/g, ' ')            // collapse multiple spaces
+    .trim();
+}
+
+export function getCardSignature(card: {
+  subject_id: number;
+  front_text?: string | null;
+  back_answer: string;
+  card_type?: string;
+}): string {
+  const normFront = normalizeCardText(card.front_text);
+  const normBack = normalizeCardText(card.back_answer);
+  const type = card.card_type || 'basic';
+
+  if (type === 'multiple_choice' || type === 'quiz') {
+    // For quizzes, matching questions in the same subject identify duplicates
+    return `${card.subject_id}:::quiz:::${normFront}`;
+  }
+  return `${card.subject_id}:::${type}:::${normFront}:::${normBack}`;
+}
+
+export type DuplicateGroup = {
+  subjectId: number;
+  subjectName?: string;
+  signature: string;
+  cardType: string;
+  questionPreview: string;
+  answerPreview: string;
+  original: Flashcard;
+  duplicates: Flashcard[];
+};
+
+export async function scanDuplicateFlashcards(targetSubjectId?: number): Promise<{
+  totalScanned: number;
+  duplicateCount: number;
+  groups: DuplicateGroup[];
+}> {
+  const [allCards, allSubjects] = await Promise.all([
+    targetSubjectId
+      ? dbGetAllByIndex<Flashcard>('flashcards', 'subject_id', targetSubjectId)
+      : dbGetAll<Flashcard>('flashcards'),
+    dbGetAll<Subject>('subjects'),
+  ]);
+
+  const subjectMap = new Map(allSubjects.map((s) => [s.id, s.name]));
+  const signatureMap = new Map<string, Flashcard[]>();
+
+  for (const card of allCards) {
+    const sig = getCardSignature(card);
+    if (!signatureMap.has(sig)) signatureMap.set(sig, []);
+    signatureMap.get(sig)!.push(card);
+  }
+
+  const groups: DuplicateGroup[] = [];
+  let duplicateCount = 0;
+
+  for (const [sig, cards] of signatureMap.entries()) {
+    if (cards.length > 1) {
+      // Sort: best card first (keep index 0)
+      cards.sort((a, b) => {
+        // Studied cards first
+        if (b.repetitions !== a.repetitions) return b.repetitions - a.repetitions;
+        if (b.interval !== a.interval) return b.interval - a.interval;
+        // Prefer positive IDs (already synced) over negative (temporary offline)
+        if (a.id > 0 && b.id < 0) return -1;
+        if (b.id > 0 && a.id < 0) return 1;
+        // Prefer oldest
+        return a.id - b.id;
+      });
+
+      const original = cards[0];
+      const dups = cards.slice(1);
+      duplicateCount += dups.length;
+
+      groups.push({
+        subjectId: original.subject_id,
+        subjectName: subjectMap.get(original.subject_id) || `Matéria #${original.subject_id}`,
+        signature: sig,
+        cardType: original.card_type,
+        questionPreview: (original.front_text || original.back_answer || '').slice(0, 80),
+        answerPreview: (original.back_answer || '').slice(0, 80),
+        original,
+        duplicates: dups,
+      });
+    }
+  }
+
+  return {
+    totalScanned: allCards.length,
+    duplicateCount,
+    groups,
+  };
+}
+
+export async function removeDuplicateFlashcards(targetSubjectId?: number): Promise<{
+  totalScanned: number;
+  duplicatesRemoved: number;
+}> {
+  const { totalScanned, groups } = await scanDuplicateFlashcards(targetSubjectId);
+  let duplicatesRemoved = 0;
+
+  for (const group of groups) {
+    for (const dup of group.duplicates) {
+      await deleteFlashcard(dup.id);
+      duplicatesRemoved++;
+    }
+  }
+
+  if (duplicatesRemoved > 0 && typeof window !== 'undefined') {
+    window.dispatchEvent(new Event('duocards-cards-changed'));
+  }
+
+  return {
+    totalScanned,
+    duplicatesRemoved,
+  };
+}

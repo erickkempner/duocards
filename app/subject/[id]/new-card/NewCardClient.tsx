@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { createFlashcard, createClozeFlashcards, createMultipleChoiceFlashcard } from '@/lib/localActions';
+import { createFlashcard, createClozeFlashcards, createMultipleChoiceFlashcard, getFlashcards, getCardSignature } from '@/lib/localActions';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { ArrowLeft, Image as ImageIcon, Plus, Trash2 } from 'lucide-react';
@@ -114,6 +114,26 @@ export default function NewCardClient({
 
     setLoading(true);
     try {
+      // Check if duplicate card already exists in this subject
+      const existingCards = await getFlashcards(subjectId);
+      const newCardSig = getCardSignature({
+        subject_id: subjectId,
+        front_text: mode === 'quiz' ? quizQuestion.trim() : mode === 'cloze' ? clozeText.trim() : frontText.trim(),
+        back_answer: mode === 'quiz' ? quizCorrect.trim() : mode === 'cloze' ? clozeText.trim() : backAnswer.trim(),
+        card_type: mode === 'quiz' ? 'multiple_choice' : mode,
+      });
+
+      const isDuplicate = existingCards.some((c) => getCardSignature(c) === newCardSig);
+      if (isDuplicate) {
+        const confirmAdd = window.confirm(
+          '⚠️ Atenção: Já existe um flashcard idêntico ou com esta mesma pergunta nesta matéria!\n\nDeseja adicionar mesmo assim como duplicado?'
+        );
+        if (!confirmAdd) {
+          setLoading(false);
+          return;
+        }
+      }
+
       if (mode === 'basic') {
         await createFlashcard(subjectId, frontText.trim(), imagePreview, backAnswer.trim(), topicId);
       } else if (mode === 'cloze') {

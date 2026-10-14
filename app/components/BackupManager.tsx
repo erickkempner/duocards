@@ -1,8 +1,24 @@
 'use client';
 
 import { useState, useRef } from 'react';
-import { Download, Upload, AlertTriangle, CheckCircle2, X, Loader2, Shield } from 'lucide-react';
+import {
+  Download,
+  Upload,
+  AlertTriangle,
+  CheckCircle2,
+  X,
+  Loader2,
+  Shield,
+  Layers,
+  Sparkles,
+  Trash2,
+} from 'lucide-react';
 import { useRouter } from 'next/navigation';
+import {
+  scanDuplicateFlashcards,
+  removeDuplicateFlashcards,
+  type DuplicateGroup,
+} from '@/lib/localActions';
 
 type ImportStatus = 'idle' | 'reading' | 'confirm' | 'importing' | 'success' | 'error';
 
@@ -23,6 +39,17 @@ export default function BackupManager() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const backupDataRef = useRef<any>(null);
   const router = useRouter();
+
+  // ─── Deduplication State ───────────────────────────────────────────────
+  const [dupLoading, setDupLoading] = useState(false);
+  const [dupActionLoading, setDupActionLoading] = useState(false);
+  const [showDupModal, setShowDupModal] = useState(false);
+  const [dupData, setDupData] = useState<{
+    totalScanned: number;
+    duplicateCount: number;
+    groups: DuplicateGroup[];
+  } | null>(null);
+  const [dupSuccessMsg, setDupSuccessMsg] = useState('');
 
   // ─── Export ────────────────────────────────────────────────────────────
   async function handleExport() {
@@ -110,7 +137,6 @@ export default function BackupManager() {
       setImportStatus('success');
       backupDataRef.current = null;
 
-      // Refresh the page after a short delay
       setTimeout(() => {
         router.refresh();
       }, 2000);
@@ -126,6 +152,43 @@ export default function BackupManager() {
     setErrorMsg('');
     setSuccessMsg('');
     backupDataRef.current = null;
+  }
+
+  // ─── Deduplication Handlers ────────────────────────────────────────────
+  async function handleScanDuplicates() {
+    setDupLoading(true);
+    setDupSuccessMsg('');
+    try {
+      const result = await scanDuplicateFlashcards();
+      setDupData(result);
+      setShowDupModal(true);
+    } catch (err: any) {
+      alert('Erro ao analisar flashcards duplicados: ' + (err.message || 'desconhecido'));
+    } finally {
+      setDupLoading(false);
+    }
+  }
+
+  async function handleConfirmRemoveDuplicates() {
+    setDupActionLoading(true);
+    try {
+      const result = await removeDuplicateFlashcards();
+      setDupSuccessMsg(`${result.duplicatesRemoved} ${result.duplicatesRemoved === 1 ? 'card duplicado removido' : 'cards duplicados removidos'} com sucesso!`);
+      setDupData((prev) => (prev ? { ...prev, duplicateCount: 0, groups: [] } : null));
+      setTimeout(() => {
+        router.refresh();
+      }, 1500);
+    } catch (err: any) {
+      alert('Erro ao remover flashcards duplicados: ' + (err.message || 'desconhecido'));
+    } finally {
+      setDupActionLoading(false);
+    }
+  }
+
+  function handleCloseDupModal() {
+    if (dupActionLoading) return;
+    setShowDupModal(false);
+    setDupSuccessMsg('');
   }
 
   // ─── Confirmation Modal ────────────────────────────────────────────────
@@ -166,7 +229,29 @@ export default function BackupManager() {
         </button>
       </div>
 
-      {/* Feedback messages (success/error) */}
+      {/* Desktop only: Deduplication Button near export and import */}
+      <div className="desktop-only" style={{ marginTop: 12, width: '100%' }}>
+        <button
+          type="button"
+          onClick={handleScanDuplicates}
+          disabled={dupLoading}
+          className="btn btn-outline"
+          style={{
+            width: '100%',
+            fontSize: 13,
+            padding: '12px 14px',
+            gap: 8,
+            borderColor: '#FF9600',
+            color: '#D97706',
+            backgroundColor: '#FFFBEB',
+          }}
+        >
+          {dupLoading ? <Loader2 size={18} className="spin" /> : <Layers size={18} />}
+          {dupLoading ? 'ANALISANDO CARDS...' : '🧹 ANALISAR E RETIRAR DUPLICADOS'}
+        </button>
+      </div>
+
+      {/* Feedback messages (success/error for backup) */}
       {showFeedback && (
         <div
           style={{
@@ -194,7 +279,218 @@ export default function BackupManager() {
         </div>
       )}
 
-      {/* Confirmation Modal Overlay */}
+      {/* Deduplication Modal */}
+      {showDupModal && dupData && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            backgroundColor: 'rgba(0,0,0,0.6)',
+            backdropFilter: 'blur(3px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 10000,
+            padding: 24,
+          }}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) handleCloseDupModal();
+          }}
+        >
+          <div
+            className="card"
+            style={{
+              maxWidth: 540,
+              width: '100%',
+              maxHeight: '85vh',
+              overflowY: 'auto',
+              padding: 28,
+              position: 'relative',
+              borderRadius: 20,
+              boxShadow: '0 12px 40px rgba(0,0,0,0.3)',
+            }}
+          >
+            {/* Modal Header */}
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <div
+                  style={{
+                    backgroundColor: dupData.duplicateCount > 0 ? '#FFF3E0' : '#EBF8E1',
+                    width: 44,
+                    height: 44,
+                    borderRadius: 12,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  {dupData.duplicateCount > 0 ? (
+                    <AlertTriangle size={24} color="#FF9600" />
+                  ) : (
+                    <CheckCircle2 size={24} color="#58CC02" />
+                  )}
+                </div>
+                <div>
+                  <h3 style={{ margin: 0, fontSize: 18, fontWeight: 900 }}>
+                    {dupData.duplicateCount > 0 ? 'Cards Duplicados Encontrados' : 'Nenhum Duplicado'}
+                  </h3>
+                  <p style={{ margin: 0, fontSize: 13, color: 'var(--color-text-light)' }}>
+                    {dupData.totalScanned} {dupData.totalScanned === 1 ? 'card analisado' : 'cards analisados'} no total
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={handleCloseDupModal}
+                style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--color-text-light)', padding: 4 }}
+              >
+                <X size={22} />
+              </button>
+            </div>
+
+            {/* Success message after removal */}
+            {dupSuccessMsg && (
+              <div
+                style={{
+                  backgroundColor: '#EBF8E1',
+                  border: '1px solid #58CC02',
+                  borderRadius: 12,
+                  padding: 14,
+                  marginBottom: 16,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 10,
+                  color: '#2E7D32',
+                  fontWeight: 700,
+                  fontSize: 14,
+                }}
+              >
+                <CheckCircle2 size={20} color="#58CC02" />
+                <span>{dupSuccessMsg}</span>
+              </div>
+            )}
+
+            {/* If zero duplicates */}
+            {dupData.duplicateCount === 0 && !dupSuccessMsg && (
+              <div style={{ textAlign: 'center', padding: '24px 12px' }}>
+                <Sparkles size={40} color="#58CC02" style={{ margin: '0 auto 12px' }} />
+                <h4 style={{ fontSize: 16, fontWeight: 800, marginBottom: 6 }}>Tudo limpo!</h4>
+                <p style={{ color: 'var(--color-text-light)', fontSize: 14, margin: 0 }}>
+                  Não foram encontradas questões ou flashcards duplicados entre as suas matérias.
+                </p>
+              </div>
+            )}
+
+            {/* If duplicates exist */}
+            {dupData.duplicateCount > 0 && (
+              <>
+                <div
+                  style={{
+                    backgroundColor: '#FFFBEB',
+                    border: '1px solid #FDE68A',
+                    borderRadius: 12,
+                    padding: '12px 16px',
+                    marginBottom: 16,
+                    fontSize: 13,
+                    color: '#92400E',
+                  }}
+                >
+                  <p style={{ margin: 0, fontWeight: 700 }}>
+                    💡 Como funciona a limpeza:
+                  </p>
+                  <p style={{ margin: '4px 0 0', lineHeight: 1.4 }}>
+                    O Duocards manterá o card original mais estudado (com maior histórico de revisões) e removerá com segurança apenas as <b>{dupData.duplicateCount} cópias repetidas</b>.
+                  </p>
+                </div>
+
+                <div style={{ marginBottom: 20 }}>
+                  <p style={{ fontSize: 12, fontWeight: 800, color: 'var(--color-text-light)', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 8 }}>
+                    Grupos Duplicados ({dupData.groups.length})
+                  </p>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 240, overflowY: 'auto', paddingRight: 4 }}>
+                    {dupData.groups.map((group, idx) => (
+                      <div
+                        key={idx}
+                        style={{
+                          background: '#F8FAFC',
+                          border: '1px solid var(--color-border)',
+                          borderRadius: 10,
+                          padding: '10px 14px',
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          gap: 12,
+                        }}
+                      >
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--color-secondary)', textTransform: 'uppercase' }}>
+                            {group.subjectName}
+                          </span>
+                          <p
+                            style={{
+                              margin: '2px 0 0',
+                              fontSize: 13,
+                              fontWeight: 700,
+                              whiteSpace: 'nowrap',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                              color: 'var(--color-text)',
+                            }}
+                          >
+                            {group.questionPreview}
+                          </p>
+                        </div>
+                        <span
+                          style={{
+                            background: '#FEE2E2',
+                            color: '#DC2626',
+                            padding: '4px 8px',
+                            borderRadius: 8,
+                            fontSize: 12,
+                            fontWeight: 800,
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          +{group.duplicates.length} {group.duplicates.length === 1 ? 'cópia' : 'cópias'}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </>
+            )}
+
+            {/* Modal Actions */}
+            <div style={{ display: 'flex', gap: 12, marginTop: 12 }}>
+              <button
+                type="button"
+                className="btn btn-outline"
+                onClick={handleCloseDupModal}
+                disabled={dupActionLoading}
+                style={{ flex: 1, fontSize: 14, padding: '12px 8px' }}
+              >
+                {dupData.duplicateCount > 0 ? 'CANCELAR' : 'FECHAR'}
+              </button>
+              {dupData.duplicateCount > 0 && (
+                <button
+                  type="button"
+                  className="btn btn-danger"
+                  onClick={handleConfirmRemoveDuplicates}
+                  disabled={dupActionLoading}
+                  style={{ flex: 1.4, fontSize: 14, padding: '12px 8px', gap: 8 }}
+                >
+                  {dupActionLoading ? <Loader2 size={18} className="spin" /> : <Trash2 size={18} />}
+                  {dupActionLoading
+                    ? 'REMOVENDO...'
+                    : `EXCLUIR ${dupData.duplicateCount} ${dupData.duplicateCount === 1 ? 'DUPLICADO' : 'DUPLICADOS'}`}
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Confirmation Modal Overlay for Backup Import */}
       {showModal && (
         <div
           style={{

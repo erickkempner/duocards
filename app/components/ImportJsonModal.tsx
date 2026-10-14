@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
-import { createFlashcard, createClozeFlashcards, createMultipleChoiceFlashcard, createTopic } from '@/lib/localActions';
+import { createFlashcard, createClozeFlashcards, createMultipleChoiceFlashcard, createTopic, getFlashcards, getCardSignature } from '@/lib/localActions';
 import { FileJson, Upload, X, ChevronDown, ChevronUp, AlertCircle, CheckCircle2, Copy, Check, Sparkles } from 'lucide-react';
 
 // ─── Types ──────────────────────────────────────────────────────────
@@ -261,7 +261,7 @@ export default function ImportJsonModal({
   const [parsedCards, setParsedCards] = useState<ParsedCard[]>([]);
   const [parseErrors, setParseErrors] = useState<string[]>([]);
   const [importing, setImporting] = useState(false);
-  const [importResult, setImportResult] = useState<{ success: number; failed: number } | null>(null);
+  const [importResult, setImportResult] = useState<{ success: number; failed: number; duplicatesSkipped: number } | null>(null);
   const [showHelp, setShowHelp] = useState(false);
   const [copiedPrompt, setCopiedPrompt] = useState(false);
 
@@ -303,6 +303,11 @@ export default function ImportJsonModal({
     setImporting(true);
     let success = 0;
     let failed = 0;
+    let duplicatesSkipped = 0;
+
+    // Fetch existing cards to avoid duplicates
+    const existingCards = await getFlashcards(subjectId);
+    const seenSignatures = new Set<string>(existingCards.map((c) => getCardSignature(c)));
 
     // Cache of dynamic topics by name to avoid duplicates
     const topicCache = new Map<string, number>();
@@ -310,6 +315,19 @@ export default function ImportJsonModal({
 
     for (const card of parsedCards) {
       try {
+        const sig = getCardSignature({
+          subject_id: subjectId,
+          front_text: card.type === 'quiz' ? card.question : card.type === 'cloze' ? card.text : card.front,
+          back_answer: card.type === 'quiz' ? card.correct : card.type === 'cloze' ? card.text : card.back,
+          card_type: card.type === 'quiz' ? 'multiple_choice' : card.type,
+        });
+
+        if (seenSignatures.has(sig)) {
+          duplicatesSkipped++;
+          continue; // Skip duplicate card
+        }
+        seenSignatures.add(sig);
+
         let targetTopicId = selectedTopicId;
 
         // If card has its own topicName in JSON, match or create
@@ -351,16 +369,16 @@ export default function ImportJsonModal({
     }
 
     setImporting(false);
-    setImportResult({ success, failed });
+    setImportResult({ success, failed, duplicatesSkipped });
 
-    if (success > 0) {
+    if (success > 0 || duplicatesSkipped > 0) {
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new Event('duocards-cards-changed'));
       }
       setTimeout(() => {
         handleClose();
         onImportComplete();
-      }, 1400);
+      }, 1600);
     }
   };
 
@@ -666,6 +684,11 @@ export default function ImportJsonModal({
                   <CheckCircle2 size={20} color="var(--color-primary)" />
                   {importResult.success} {importResult.success === 1 ? 'questão importada' : 'questões importadas'} com sucesso!
                 </div>
+                {importResult.duplicatesSkipped > 0 && (
+                  <div style={{ fontSize: 13, color: '#D97706', marginTop: 4, fontWeight: 700 }}>
+                    ⚠️ {importResult.duplicatesSkipped} {importResult.duplicatesSkipped === 1 ? 'questão duplicada foi ignorada' : 'questões duplicadas foram ignoradas'}.
+                  </div>
+                )}
                 {importResult.failed > 0 && (
                   <div style={{ fontSize: 13, color: 'var(--color-danger)', marginTop: 4 }}>
                     {importResult.failed} questão(ões) não puderam ser importadas.
