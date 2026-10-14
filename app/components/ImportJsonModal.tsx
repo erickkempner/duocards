@@ -66,6 +66,28 @@ function useIsDesktop() {
   return isDesktop;
 }
 
+// ─── Modal Root Hook ─────────────────────────────────────────────────
+// Creates (or reuses) a dedicated #modal-root div appended directly to
+// document.body so portals are NEVER trapped inside a parent stacking
+// context (e.g. elements with transform, opacity animations, etc.)
+
+function useModalRoot() {
+  const [root, setRoot] = useState<HTMLElement | null>(null);
+
+  useEffect(() => {
+    let el = document.getElementById('modal-root');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'modal-root';
+      el.style.cssText = 'position:fixed;top:0;left:0;width:0;height:0;z-index:99999;';
+      document.body.appendChild(el);
+    }
+    setRoot(el);
+  }, []);
+
+  return root;
+}
+
 // ─── JSON Sanitization & Parsing ────────────────────────────────────
 
 function cleanJsonString(str: string): string {
@@ -256,6 +278,7 @@ export default function ImportJsonModal({
   buttonLabel = '📋 IMPORTAR DO GEMINI (JSON)',
 }: ImportJsonModalProps) {
   const isDesktop = useIsDesktop();
+  const modalRoot = useModalRoot();
   const [isOpen, setIsOpen] = useState(false);
   const [jsonText, setJsonText] = useState('');
   const [selectedTopicId, setSelectedTopicId] = useState<number | null>(initialTopicId);
@@ -414,12 +437,12 @@ export default function ImportJsonModal({
         <Sparkles size={18} /> {buttonLabel}
       </button>
 
-      {isOpen && createPortal(
+      {isOpen && modalRoot && createPortal(
         <div
           style={{
             position: 'fixed',
             inset: 0,
-            zIndex: 9999,
+            zIndex: 99999,
             backgroundColor: 'rgba(0, 0, 0, 0.65)',
             backdropFilter: 'blur(3px)',
             display: 'flex',
@@ -721,7 +744,7 @@ export default function ImportJsonModal({
             </div>
           </div>
         </div>
-      , document.body)}
+      , modalRoot)}
     </div>
   );
 }
