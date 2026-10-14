@@ -474,7 +474,9 @@ export async function finishSession(subjectId: number, secondsSpent: number, car
   });
 
   revalidatePath('/');
-  revalidatePath(`/subject/${subjectId}`);
+  if (subjectId > 0) {
+    revalidatePath(`/subject/${subjectId}`);
+  }
   revalidatePath('/stats');
 }
 

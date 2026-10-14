@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { answerCard, finishSession } from '@/lib/localActions';
 import { getIntervalLabels, getNextState, type CardState, type Quality } from '@/lib/anki';
@@ -39,13 +39,28 @@ export default function StudyClient({
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isFlipped, setIsFlipped] = useState(false);
   const [startTime] = useState(Date.now());
-  const [saving, setSaving] = useState(false);
+  const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const [totalReviewed, setTotalReviewed] = useState(0);
   const [totalCorrect, setTotalCorrect] = useState(0);
   const [clozeInput, setClozeInput] = useState('');
   const [animDir, setAnimDir] = useState<string>(''); // left, right, up, down
   const [selectedOption, setSelectedOption] = useState<string | null>(null);
   const [zoomedImage, setZoomedImage] = useState<string | null>(null);
+
+  const targetUrl = subjectId === 0 ? '/' : `/subject/${subjectId}`;
+
+  const navigateAway = useCallback(() => {
+    try {
+      router.replace(targetUrl);
+    } catch {
+      window.location.href = targetUrl;
+    }
+    setTimeout(() => {
+      if (typeof window !== 'undefined' && window.location.pathname.includes('/study')) {
+        window.location.href = targetUrl;
+      }
+    }, 1200);
+  }, [router, targetUrl]);
 
   // Web Audio sound effects
   const playSound = (type: 'correct' | 'wrong' | 'finish') => {
@@ -84,16 +99,16 @@ export default function StudyClient({
     } catch { /* AudioContext not available */ }
   };
 
-  // All done
-  if (queue.length === 0) {
-    if (!saving) {
-      setSaving(true);
+  // Completion effect when queue is empty
+  useEffect(() => {
+    if (queue.length === 0 && saveStatus === 'idle') {
+      setSaveStatus('saving');
       const secondsSpent = Math.floor((Date.now() - startTime) / 1000);
       playSound('finish');
-      
+
       // Fire confetti
       import('canvas-confetti').then((confetti) => {
-        const duration = 2500;
+        const duration = 2000;
         const end = Date.now() + duration;
 
         (function frame() {
@@ -116,19 +131,73 @@ export default function StudyClient({
             requestAnimationFrame(frame);
           }
         }());
-      });
+      }).catch(() => {});
 
-      finishSession(subjectId, secondsSpent, totalReviewed, totalCorrect);
-      
-      // Always route away after 2.5s confetti
-      setTimeout(() => router.push(subjectId === 0 ? '/' : `/subject/${subjectId}`), 2500);
+      // Call finishSession
+      finishSession(subjectId, secondsSpent, totalReviewed, totalCorrect)
+        .then(() => {
+          setSaveStatus('saved');
+          if (typeof window !== 'undefined') {
+            window.dispatchEvent(new Event('duocards-cards-changed'));
+          }
+        })
+        .catch((err) => {
+          console.error('[StudyClient] Failed to save session:', err);
+          setSaveStatus('error');
+        });
+
+      // Automatic route away after 2.5s
+      const timer = setTimeout(() => {
+        navigateAway();
+      }, 2500);
+
+      return () => clearTimeout(timer);
     }
+  }, [queue.length, saveStatus, startTime, subjectId, totalReviewed, totalCorrect, navigateAway]);
+
+  // All done UI
+  if (queue.length === 0) {
     return (
-      <div className="container text-center flex flex-col justify-center items-center fade-in" style={{ minHeight: '80vh', gap: 24 }}>
+      <div className="container text-center flex flex-col justify-center items-center fade-in" style={{ minHeight: '80vh', gap: 20 }}>
         <div style={{ fontSize: 64, animation: 'slideInScale 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275)' }}>🎉</div>
-        <h2 style={{ color: 'var(--color-primary)' }}>Sessão Concluída!</h2>
-        <p style={{ color: 'var(--color-text-light)' }}>{totalReviewed} cards revisados · {totalCorrect} acertos</p>
-        <p>Salvando o seu progresso...</p>
+        <h2 style={{ color: 'var(--color-primary)', margin: 0, fontSize: 28 }}>Sessão Concluída!</h2>
+        <p style={{ color: 'var(--color-text-light)', margin: 0, fontSize: 16 }}>
+          {totalReviewed} {totalReviewed === 1 ? 'card revisado' : 'cards revisados'} · {totalCorrect} {totalCorrect === 1 ? 'acerto' : 'acertos'}
+        </p>
+
+        <div style={{ margin: '8px 0', minHeight: 28, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          {saveStatus === 'saving' && (
+            <p style={{ color: 'var(--color-text-light)', margin: 0, fontWeight: 700, fontSize: 15 }}>
+              ⏳ Salvando seu progresso...
+            </p>
+          )}
+          {saveStatus === 'saved' && (
+            <p style={{ color: 'var(--color-primary)', margin: 0, fontWeight: 800, fontSize: 15 }}>
+              ✓ Progresso salvo com sucesso!
+            </p>
+          )}
+          {saveStatus === 'error' && (
+            <p style={{ color: '#D97706', margin: 0, fontWeight: 700, fontSize: 15 }}>
+              Salvo localmente no dispositivo.
+            </p>
+          )}
+        </div>
+
+        <button
+          type="button"
+          onClick={navigateAway}
+          className="btn btn-primary"
+          style={{
+            padding: '16px 36px',
+            fontSize: 18,
+            fontWeight: 800,
+            boxShadow: '0 4px 0 var(--color-primary-shadow)',
+            minWidth: 220,
+            cursor: 'pointer'
+          }}
+        >
+          CONTINUAR →
+        </button>
       </div>
     );
   }
@@ -200,10 +269,17 @@ export default function StudyClient({
     }, 300); // Match animation duration (0.3s)
   };
 
-  const handleQuit = () => {
+  const handleQuit = async () => {
     const secondsSpent = Math.floor((Date.now() - startTime) / 1000);
-    finishSession(subjectId, secondsSpent, totalReviewed, totalCorrect);
-    router.push(subjectId === 0 ? '/' : `/subject/${subjectId}`);
+    try {
+      await finishSession(subjectId, secondsSpent, totalReviewed, totalCorrect);
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new Event('duocards-cards-changed'));
+      }
+    } catch (e) {
+      console.error('[StudyClient] Error saving on quit:', e);
+    }
+    navigateAway();
   };
 
   const labels = getIntervalLabels(
